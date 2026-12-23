@@ -46,7 +46,7 @@ func DiscoveredResources(clients *client.ClientSet, sriovInfos *cluster.EnabledN
 			if !ok {
 				continue
 			}
-			quantity := node.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+			quantity := node.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 			resourceCount64, _ := (&quantity).AsInt64()
 			resourceCount := int(resourceCount64)
 			if resourceCount > preferredResourceCount {

@@ -70,9 +70,9 @@ func (r *SriovNetworkNodePolicyReconciler) apiReader() client.Reader {
 	return r.Client
 }
 
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovnetworknodepolicies,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovnetworknodepolicies/status,verbs=get;update;patch
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovnetworknodepolicies/finalizers,verbs=update
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovnetworknodepolicies,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovnetworknodepolicies/status,verbs=get;update;patch
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovnetworknodepolicies/finalizers,verbs=update
 //+kubebuilder:rbac:groups=resource.k8s.io,resources=deviceclasses,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=sriovnetwork.k8snetworkplumbingwg.io,resources=sriovresourcepolicies;deviceattributes,verbs=get;list;watch;create;update;patch;delete
 

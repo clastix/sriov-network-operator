@@ -14,7 +14,7 @@ const (
 
 type DrainState string
 
-// TLSConfig holds cluster-wide TLS configuration retrieved from the orchestrator or based on the environment variables.
+// TLSConfig holds TLS configuration based on the environment variables.
 // Empty string values indicate that the component should use its default configuration.
 type TLSConfig struct {
 	// CipherSuites is a comma-separated list of TLS cipher suites.
@@ -41,44 +41,38 @@ const (
 	DaemonRequeueTime          = 30 * time.Second
 	DrainControllerRequeueTime = 5 * time.Second
 
-	DefaultConfigName                  = "default"
-	ConfigDaemonPath                   = "./bindata/manifests/daemon"
-	InjectorWebHookPath                = "./bindata/manifests/webhook"
-	OperatorWebHookPath                = "./bindata/manifests/operator-webhook"
-	MetricsExporterPath                = "./bindata/manifests/metrics-exporter"
-	SystemdServiceOcpPath              = "./bindata/manifests/sriov-config-service/openshift"
-	SystemdServiceOcpMachineConfigName = "sriov-config-service"
-	ServiceCAConfigMapAnnotation       = "service.beta.openshift.io/inject-cabundle"
-	InjectorWebHookName                = "network-resources-injector-config"
-	OperatorWebHookName                = "sriov-operator-webhook-config"
-	DeprecatedOperatorWebHookName      = "operator-webhook-config"
-	PluginPath                         = "./bindata/manifests/plugins"
-	DRADriverPath                      = "./bindata/manifests/dra-driver"
+	DefaultConfigName             = "default"
+	ConfigDaemonPath              = "./bindata/manifests/daemon"
+	InjectorWebHookPath           = "./bindata/manifests/webhook"
+	OperatorWebHookPath           = "./bindata/manifests/operator-webhook"
+	MetricsExporterPath           = "./bindata/manifests/metrics-exporter"
+	InjectorWebHookName           = "network-resources-injector-config"
+	OperatorWebHookName           = "sriov-operator-webhook-config"
+	DeprecatedOperatorWebHookName = "operator-webhook-config"
+	PluginPath                    = "./bindata/manifests/plugins"
+	DRADriverPath                 = "./bindata/manifests/dra-driver"
 
 	// DRA bindata resource names — keep in sync with bindata/manifests/dra-driver/.
 	DRADriverDaemonSetName            = "sriov-dra-driver"
 	DRADriverServiceAccountName       = "sriov-dra-driver"
 	DRADriverClusterRBACName          = "sriov-dra-driver"
-	DRADriverSCCRoleName              = "sriov-dra-driver-scc"
-	DRADriverSCCRoleBindingName       = "sriov-dra-driver-scc"
 	DRADriverPodAccessRoleName        = "sriov-dra-driver-pod-access"
 	DRADriverPodAccessRoleBindingName = "sriov-dra-driver-pod-access"
 	DRADriverBaseDeviceClassName      = "sriovnetwork.k8snetworkplumbingwg.io"
-	DRAGeneratedByLabel               = "sriovnetwork.openshift.io/generated-by"
-	DRADeviceClassResourceNameLabel   = "sriovnetwork.openshift.io/resource-name"
-	DRASriovResourcePolicyNodeLabel   = "sriovnetwork.openshift.io/node"
-	DRAResourcePoolLabel              = "sriovnetwork.openshift.io/resource-pool"
+	DRAGeneratedByLabel               = "sriovnetwork.clastix.io/generated-by"
+	DRADeviceClassResourceNameLabel   = "sriovnetwork.clastix.io/resource-name"
+	DRASriovResourcePolicyNodeLabel   = "sriovnetwork.clastix.io/node"
+	DRAResourcePoolLabel              = "sriovnetwork.clastix.io/resource-pool"
 	DRAResourceNameAttributeKey       = "k8s.cni.cncf.io/resourceName"
 
-	DaemonPath                     = "./bindata/manifests/daemon"
-	DefaultPolicyName              = "default"
-	ConfigMapName                  = "device-plugin-config"
-	DaemonSet                      = "DaemonSet"
-	Role                           = "Role"
-	RoleBinding                    = "RoleBinding"
-	ServiceAccount                 = "ServiceAccount"
-	DPConfigFileName               = "config.json"
-	OVSHWOLMachineConfigNameSuffix = "ovs-hw-offload"
+	DaemonPath        = "./bindata/manifests/daemon"
+	DefaultPolicyName = "default"
+	ConfigMapName     = "device-plugin-config"
+	DaemonSet         = "DaemonSet"
+	Role              = "Role"
+	RoleBinding       = "RoleBinding"
+	ServiceAccount    = "ServiceAccount"
+	DPConfigFileName  = "config.json"
 
 	LinkTypeEthernet   = "ether"
 	LinkTypeInfiniband = "infiniband"
@@ -105,25 +99,20 @@ const (
 	SriovHostSwitchDevConfPath = Host + SriovSwitchDevConfPath
 	ManagedOVSBridgesPath      = SriovConfBasePath + "/managed-ovs-bridges.json"
 
-	MachineConfigPoolPausedAnnotation       = "sriovnetwork.openshift.io/state"
-	MachineConfigPoolPausedAnnotationIdle   = "Idle"
-	MachineConfigPoolPausedAnnotationPaused = "Paused"
-
-	SriovDevicePluginLabel         = "sriovnetwork.openshift.io/device-plugin"
+	SriovDevicePluginLabel         = "sriovnetwork.clastix.io/device-plugin"
 	SriovDevicePluginLabelEnabled  = "Enabled"
 	SriovDevicePluginLabelDisabled = "Disabled"
 	// NodeStatePolicyRevisionsAnnotation records a SriovNetworkNodePolicy UID and generation on
 	// a NodeState.
-	NodeStatePolicyRevisionsAnnotation = "sriovnetwork.openshift.io/policy-revisions"
+	NodeStatePolicyRevisionsAnnotation = "sriovnetwork.clastix.io/policy-revisions"
 	// PoolRevisionAnnotation records a SriovNetworkPoolConfig UID and generation on
-	// a NodeState or an offload MachineConfig.
-	PoolRevisionAnnotation = "sriovnetwork.openshift.io/pool-revision"
+	// a NodeState.
+	PoolRevisionAnnotation = "sriovnetwork.clastix.io/pool-revision"
 
-	NodeDrainAnnotation                = "sriovnetwork.openshift.io/state"
-	NodeStateDrainAnnotation           = "sriovnetwork.openshift.io/desired-state"
-	NodeStateDrainAnnotationCurrent    = "sriovnetwork.openshift.io/current-state"
-	NodeStateExternalDrainerAnnotation = "sriovnetwork.openshift.io/use-external-drainer"
-	DesiredMachineConfigAnnotation     = "machineconfiguration.openshift.io/desiredConfig"
+	NodeDrainAnnotation                = "sriovnetwork.clastix.io/state"
+	NodeStateDrainAnnotation           = "sriovnetwork.clastix.io/desired-state"
+	NodeStateDrainAnnotationCurrent    = "sriovnetwork.clastix.io/current-state"
+	NodeStateExternalDrainerAnnotation = "sriovnetwork.clastix.io/use-external-drainer"
 	DrainIdle                          = "Idle"
 	DrainRequired                      = "Drain_Required"
 	RebootRequired                     = "Reboot_Required"
@@ -143,17 +132,14 @@ const (
 	PhasePre  = "pre"
 	PhasePost = "post"
 
-	MCPPauseAnnotationState = "sriovnetwork.openshift.io/state"
-	MCPPauseAnnotationTime  = "sriovnetwork.openshift.io/time"
+	OwnerRefAnnotation = "sriovnetwork.clastix.io/owner-ref"
 
-	OwnerRefAnnotation = "sriovnetwork.openshift.io/owner-ref"
-
-	DevicePluginWaitConfigAnnotation = "sriovnetwork.openshift.io/device-plugin-wait-config"
+	DevicePluginWaitConfigAnnotation = "sriovnetwork.clastix.io/device-plugin-wait-config"
 
 	// NodeStateKeepUntilAnnotation contains name of the "keep until time" annotation for SriovNetworkNodeState object.
 	// The "keep until time" specifies the earliest time at which the state object can be removed
 	// if the daemon's pod is not found on the node.
-	NodeStateKeepUntilAnnotation = "sriovnetwork.openshift.io/keep-state-until"
+	NodeStateKeepUntilAnnotation = "sriovnetwork.clastix.io/keep-state-until"
 	// DefaultNodeStateCleanupDelayMinutes contains default delay before removing stale SriovNetworkNodeState CRs
 	// (the CRs that no longer have a corresponding node with the daemon).
 	DefaultNodeStateCleanupDelayMinutes = 30

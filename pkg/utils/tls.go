@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	configv1 "github.com/openshift/api/config/v1"
-	openshiftcrypto "github.com/openshift/library-go/pkg/crypto"
 	cliflag "k8s.io/component-base/cli/flag"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -63,17 +61,17 @@ func BuildTLSConfig(cipherSuites, minVersion, curvePreferences string) (*consts.
 }
 
 // ParseTLSMinVersion converts a TLS version string (e.g. "VersionTLS12", "VersionTLS13")
-// to its corresponding uint16 constant value using the openshift library.
+// to its corresponding uint16 constant value.
 // Returns tls.VersionTLS12 if the input is empty.
 func ParseTLSMinVersion(version string) (uint16, error) {
 	if version == "" {
 		return tls.VersionTLS12, nil
 	}
-	return openshiftcrypto.TLSVersion(version)
+	return cliflag.TLSVersion(version)
 }
 
 // ParseCipherSuites converts a comma-separated list of cipher suite names
-// to their corresponding uint16 IDs using the openshift library.
+// to their corresponding uint16 IDs.
 // Returns nil if the input is empty.
 func ParseCipherSuites(cipherSuites string) ([]uint16, error) {
 	if cipherSuites == "" {
@@ -83,7 +81,7 @@ func ParseCipherSuites(cipherSuites string) ([]uint16, error) {
 	cipherList := strings.Split(cipherSuites, ",")
 	result := make([]uint16, 0, len(cipherList))
 	for _, cipher := range cipherList {
-		id, err := openshiftcrypto.CipherSuite(strings.TrimSpace(cipher))
+		id, err := cipherSuiteID(strings.TrimSpace(cipher))
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse cipher suite %q: %w", cipher, err)
 		}
@@ -93,13 +91,13 @@ func ParseCipherSuites(cipherSuites string) ([]uint16, error) {
 }
 
 // curveNameToID maps TLS group/curve name strings to their corresponding tls.CurveID.
-// Names follow IANA's "TLS Supported Groups" registry and match the openshift/api TLSGroup enum values.
+// Names follow IANA's "TLS Supported Groups" registry.
 var curveNameToID = map[string]tls.CurveID{
-	string(configv1.TLSGroupX25519):         tls.X25519,
-	string(configv1.TLSGroupSecP256r1):      tls.CurveP256,
-	string(configv1.TLSGroupSecP384r1):      tls.CurveP384,
-	string(configv1.TLSGroupSecP521r1):      tls.CurveP521,
-	string(configv1.TLSGroupX25519MLKEM768): tls.X25519MLKEM768,
+	"X25519":         tls.X25519,
+	"secp256r1":      tls.CurveP256,
+	"secp384r1":      tls.CurveP384,
+	"secp521r1":      tls.CurveP521,
+	"X25519MLKEM768": tls.X25519MLKEM768,
 }
 
 // ParseCurvePreferencesFromIDs parses a comma-separated list of numeric TLS CurveID values
@@ -153,6 +151,42 @@ func CurveNamesToIDs(curveNames string) (string, error) {
 	return strings.Join(ids, ","), nil
 }
 
+// openSSLToIANACiphers maps the OpenSSL cipher suite names supported by crypto/tls to IANA names.
+// TLS 1.3 suites have the same name in both formats.
+var openSSLToIANACiphers = map[string]string{
+	// TLS 1.2
+	"ECDHE-ECDSA-AES128-GCM-SHA256": "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+	"ECDHE-RSA-AES128-GCM-SHA256":   "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+	"ECDHE-ECDSA-AES256-GCM-SHA384": "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+	"ECDHE-RSA-AES256-GCM-SHA384":   "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+	"ECDHE-ECDSA-CHACHA20-POLY1305": "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+	"ECDHE-RSA-CHACHA20-POLY1305":   "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+	"ECDHE-ECDSA-AES128-SHA256":     "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256",
+	"ECDHE-RSA-AES128-SHA256":       "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256",
+	"AES128-GCM-SHA256":             "TLS_RSA_WITH_AES_128_GCM_SHA256",
+	"AES256-GCM-SHA384":             "TLS_RSA_WITH_AES_256_GCM_SHA384",
+	"AES128-SHA256":                 "TLS_RSA_WITH_AES_128_CBC_SHA256",
+	// TLS 1.0
+	"ECDHE-ECDSA-AES128-SHA": "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+	"ECDHE-RSA-AES128-SHA":   "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+	"ECDHE-ECDSA-AES256-SHA": "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+	"ECDHE-RSA-AES256-SHA":   "TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+	// SSL 3
+	"AES128-SHA":             "TLS_RSA_WITH_AES_128_CBC_SHA",
+	"AES256-SHA":             "TLS_RSA_WITH_AES_256_CBC_SHA",
+	"DES-CBC3-SHA":           "TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+	"ECDHE-RSA-DES-CBC3-SHA": "TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA",
+}
+
+// cipherSuiteID returns the crypto/tls ID of an IANA cipher suite name.
+func cipherSuiteID(name string) (uint16, error) {
+	ids, err := cliflag.TLSCipherSuites([]string{name})
+	if err != nil {
+		return 0, err
+	}
+	return ids[0], nil
+}
+
 // CipherSuitesToIANAAndSecure converts a list of cipher suite names (OpenSSL or IANA format)
 // to IANA names and filters out insecure cipher suites.
 // Returns a list of secure cipher suite names in IANA format.
@@ -169,17 +203,17 @@ func CipherSuitesToIANAAndSecure(cipherSuiteList []string) ([]string, error) {
 		var ianaName string
 		var cipherID uint16
 
-		cipherID, err := openshiftcrypto.CipherSuite(cipherSuiteList[idx])
+		cipherID, err := cipherSuiteID(cipherSuiteList[idx])
 		if err == nil {
 			ianaName = cipherSuiteList[idx]
 		} else {
-			converted := openshiftcrypto.OpenSSLToIANACipherSuites([]string{cipherSuiteList[idx]})
-			if len(converted) != 1 {
+			converted, found := openSSLToIANACiphers[cipherSuiteList[idx]]
+			if !found {
 				return nil, fmt.Errorf("failed to convert cipher suite %q to IANA format: %w", cipherSuiteList[idx], err)
 			}
-			ianaName = converted[0]
+			ianaName = converted
 
-			cipherID, err = openshiftcrypto.CipherSuite(ianaName)
+			cipherID, err = cipherSuiteID(ianaName)
 			if err != nil {
 				return nil, fmt.Errorf("failed to resolve cipher suite %q (converted to %q) to ID: %w", cipherSuiteList[idx], ianaName, err)
 			}

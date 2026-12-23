@@ -28,19 +28,19 @@ var (
 const (
 	sriovOperatorDeploymentName = "sriov-network-operator"
 	// SriovNetworkNodePolicies contains the name of the sriov network node policies CRD
-	sriovNetworkNodePolicies = "sriovnetworknodepolicies.sriovnetwork.openshift.io"
+	sriovNetworkNodePolicies = "sriovnetworknodepolicies.sriovnetwork.clastix.io"
 	// sriovNetworkNodeStates contains the name of the sriov network node state CRD
-	sriovNetworkNodeStates = "sriovnetworknodestates.sriovnetwork.openshift.io"
+	sriovNetworkNodeStates = "sriovnetworknodestates.sriovnetwork.clastix.io"
 	// sriovNetworks contains the name of the sriov network CRD
-	sriovNetworks = "sriovnetworks.sriovnetwork.openshift.io"
+	sriovNetworks = "sriovnetworks.sriovnetwork.clastix.io"
 	// sriovOperatorConfigs contains the name of the sriov Operator config CRD
-	sriovOperatorConfigs = "sriovoperatorconfigs.sriovnetwork.openshift.io"
+	sriovOperatorConfigs = "sriovoperatorconfigs.sriovnetwork.clastix.io"
 )
 
 var _ = BeforeSuite(func() {
 	operatorNamespace = os.Getenv("OPERATOR_NAMESPACE")
 	if operatorNamespace == "" {
-		operatorNamespace = "openshift-sriov-network-operator"
+		operatorNamespace = "sriov-network-operator"
 	}
 
 	clients = testclient.New("")

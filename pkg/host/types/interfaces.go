@@ -224,7 +224,7 @@ type SystemdInterface interface {
 	RemoveSriovResult() error
 	WriteSriovSupportedNics() error
 	ReadSriovSupportedNics() ([]string, error)
-	CleanSriovFilesFromHost(isOpenShift bool) error
+	CleanSriovFilesFromHost() error
 }
 
 type RebootTrackerInterface interface {

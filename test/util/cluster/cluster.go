@@ -503,16 +503,6 @@ func IsClusterStable(clients *testclient.ClientSet) (bool, error) {
 		if !ready {
 			return false, nil
 		}
-
-		// A node can still be schedulable and report Ready while an OpenShift
-		// MachineConfig update is about to reboot it. Wait for that update too.
-		// These annotations are absent on Kubernetes nodes.
-		if node.Annotations["machineconfiguration.openshift.io/currentConfig"] != node.Annotations[consts.DesiredMachineConfigAnnotation] {
-			return false, nil
-		}
-		if state := node.Annotations["machineconfiguration.openshift.io/state"]; state != "" && state != "Done" {
-			return false, nil
-		}
 	}
 
 	return true, nil

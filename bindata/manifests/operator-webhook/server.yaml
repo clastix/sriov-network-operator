@@ -9,7 +9,6 @@ metadata:
   annotations:
     kubernetes.io/description: |
       This deployment launches the sriov network operator admission control webhook component.
-    release.openshift.io/version: "{{.ReleaseVersion}}"
 spec:
   selector:
     matchLabels:
@@ -22,8 +21,6 @@ spec:
     metadata:
       labels:
         app: operator-webhook
-      annotations:
-        openshift.io/required-scc: restricted-v2
     spec:
       securityContext:
         runAsNonRoot: true
@@ -32,7 +29,6 @@ spec:
       nodeSelector:
         kubernetes.io/os: linux
       affinity:
-        {{ if not .ExternalControlPlane }}
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
@@ -42,9 +38,7 @@ spec:
             - matchExpressions:
                 - key: node-role.kubernetes.io/control-plane
                   operator: Exists
-        {{ end }}
       tolerations:
-      {{ if not .ExternalControlPlane }}
       - key: "node-role.kubernetes.io/master"
         operator: Exists
         effect: NoSchedule
@@ -54,7 +48,6 @@ spec:
       - key: "node.kubernetes.io/not-ready"
         operator: Exists
         effect: NoSchedule
-      {{ end }}
       {{- if .ImagePullSecrets }}
       imagePullSecrets:
       {{- range .ImagePullSecrets }}

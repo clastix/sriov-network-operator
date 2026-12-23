@@ -20,7 +20,7 @@ rules:
     - list
     - watch
 - apiGroups:
-    - "sriovnetwork.openshift.io"
+    - "sriovnetwork.clastix.io"
   resources:
     - "*"
   verbs:

@@ -155,7 +155,7 @@ func (dr *DrainReconcile) handleNodeDrainOrReboot(ctx context.Context,
 		}
 	}
 
-	// call the drain function that will also call drain to other platform providers like openshift
+	// call the drain function
 	drained, err := dr.drainer.DrainNode(ctx, node, fullNodeDrain, singleNode, onDrainError)
 	if err != nil {
 		reqLogger.Error(err, "error trying to drain the node")

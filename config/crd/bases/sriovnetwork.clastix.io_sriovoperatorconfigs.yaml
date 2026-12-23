@@ -4,14 +4,14 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
-  name: sriovnetworks.sriovnetwork.openshift.io
+  name: sriovoperatorconfigs.sriovnetwork.clastix.io
 spec:
-  group: sriovnetwork.openshift.io
+  group: sriovnetwork.clastix.io
   names:
-    kind: SriovNetwork
-    listKind: SriovNetworkList
-    plural: sriovnetworks
-    singular: sriovnetwork
+    kind: SriovOperatorConfig
+    listKind: SriovOperatorConfigList
+    plural: sriovoperatorconfigs
+    singular: sriovoperatorconfig
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
@@ -24,7 +24,8 @@ spec:
     name: v1
     schema:
       openAPIV3Schema:
-        description: SriovNetwork is the Schema for the sriovnetworks API
+        description: SriovOperatorConfig is the Schema for the sriovoperatorconfigs
+          API
         properties:
           apiVersion:
             description: |-
@@ -44,97 +45,72 @@ spec:
           metadata:
             type: object
           spec:
-            description: SriovNetworkSpec defines the desired state of SriovNetwork
+            description: SriovOperatorConfigSpec defines the desired state of SriovOperatorConfig
             properties:
-              capabilities:
+              configDaemonEnvVars:
+                additionalProperties:
+                  type: string
                 description: |-
-                  Capabilities to be configured for this network.
-                  Capabilities supported: (mac|ips), e.g. '{"mac": true}'
-                type: string
-              ipam:
-                description: IPAM configuration to be used for this network.
-                type: string
-              linkState:
-                description: VF link state (enable|disable|auto)
+                  ConfigDaemonEnvVars allows to specify custom environment variables
+                  for the sriov-network-config-daemon
+                type: object
+              configDaemonNodeSelector:
+                additionalProperties:
+                  type: string
+                description: NodeSelector selects the nodes to be configured
+                type: object
+              configurationMode:
+                description: |-
+                  Flag to enable the sriov-network-config-daemon to use a systemd service to configure SR-IOV devices on boot
+                  Default mode: daemon
                 enum:
-                - auto
-                - enable
-                - disable
+                - daemon
+                - systemd
                 type: string
-              logFile:
-                description: |-
-                  LogFile sets the log file of the SRIOV CNI plugin logs. If unset (default), this will log to stderr and thus
-                  to multus and container runtime logs.
-                type: string
+              disableDrain:
+                description: Flag to disable nodes drain during debugging
+                type: boolean
+              disablePlugins:
+                description: DisablePlugins is a list of sriov-network-config-daemon
+                  plugins to disable
+                items:
+                  description: PluginNameValue defines the plugin name
+                  enum:
+                  - mellanox
+                  type: string
+                type: array
+              enableInjector:
+                description: Flag to control whether the network resource injector
+                  webhook shall be deployed
+                type: boolean
+              enableOperatorWebhook:
+                description: Flag to control whether the operator admission controller
+                  webhook shall be deployed
+                type: boolean
+              enableOvsOffload:
+                description: Flag to enable OVS hardware offload. Set to 'true' to
+                  provision switchdev-configuration.service and enable OpenvSwitch
+                  hw-offload on nodes.
+                type: boolean
+              featureGates:
+                additionalProperties:
+                  type: boolean
+                description: FeatureGates to enable experimental features
+                type: object
               logLevel:
-                default: info
-                description: |-
-                  LogLevel sets the log level of the SRIOV CNI plugin - either of panic, error, warning, info, debug. Defaults
-                  to info if left blank.
-                enum:
-                - panic
-                - error
-                - warning
-                - info
-                - debug
-                - ""
-                type: string
-              maxTxRate:
-                description: Maximum tx rate, in Mbps, for the VF. Defaults to 0 (no
-                  rate limiting)
+                description: Flag to control the log verbose level of the operator.
+                  Set to '0' to show only the basic logs. And set to '2' to show all
+                  the available logs.
+                maximum: 2
                 minimum: 0
                 type: integer
-              metaPlugins:
-                description: |-
-                  MetaPluginsConfig configuration to be used in order to chain metaplugins to the sriov interface returned
-                  by the operator.
-                type: string
-              minTxRate:
-                description: Minimum tx rate, in Mbps, for the VF. Defaults to 0 (no
-                  rate limiting). min_tx_rate should be <= max_tx_rate.
-                minimum: 0
-                type: integer
-              networkNamespace:
-                description: Namespace of the NetworkAttachmentDefinition custom resource
-                type: string
-              resourceName:
-                description: SRIOV Network device plugin endpoint resource name
-                type: string
-              spoofChk:
-                description: VF spoof check, (on|off)
-                enum:
-                - "on"
-                - "off"
-                type: string
-              trust:
-                description: VF trust mode (on|off)
-                enum:
-                - "on"
-                - "off"
-                type: string
-              vlan:
-                description: VLAN ID to assign for the VF. Defaults to 0.
-                maximum: 4094
-                minimum: 0
-                type: integer
-              vlanProto:
-                description: VLAN proto to assign for the VF. Defaults to 802.1q.
-                enum:
-                - 802.1q
-                - 802.1Q
-                - 802.1ad
-                - 802.1AD
-                type: string
-              vlanQoS:
-                description: VLAN QoS ID to assign for the VF. Defaults to 0.
-                maximum: 7
-                minimum: 0
-                type: integer
-            required:
-            - resourceName
+              useCDI:
+                description: Flag to enable Container Device Interface mode for SR-IOV
+                  Network Device Plugin
+                type: boolean
             type: object
           status:
-            description: SriovNetworkStatus defines the observed state of SriovNetwork
+            description: SriovOperatorConfigStatus defines the observed state of SriovOperatorConfig
             properties:
               conditions:
                 description: Conditions represent the latest available observations
@@ -197,6 +173,14 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              injector:
+                description: Show the runtime status of the network resource injector
+                  webhook
+                type: string
+              operatorWebhook:
+                description: Show the runtime status of the operator admission controller
+                  webhook
+                type: string
             type: object
         type: object
     served: true

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -77,23 +76,6 @@ var _ = Describe("[sriov] Switchdev", Ordered, func() {
 				OvsHardwareOffloadConfig: &sriovv1.OvsHardwareOffloadConfig{OvsConfig: map[string]string{"hw-offload": "true", "tc-policy": "none"}},
 			},
 		}
-		if os.Getenv("CLUSTER_TYPE") == string(consts.ClusterTypeOpenshift) {
-			pool.Spec.NodeSelector = nil
-			node, err := clients.CoreV1Interface.Nodes().Get(context.Background(), testNode, metav1.GetOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			desiredConfig := node.Annotations[consts.DesiredMachineConfigAnnotation]
-			Expect(desiredConfig).ToNot(BeEmpty(), "The selected node must have a desired MachineConfig")
-			machineConfig, err := clients.MachineConfigs().Get(context.Background(), desiredConfig, metav1.GetOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			for _, owner := range machineConfig.OwnerReferences {
-				if owner.Kind == "MachineConfigPool" {
-					pool.Spec.OvsHardwareOffloadConfig.Name = owner.Name
-					break
-				}
-			}
-			Expect(pool.Spec.OvsHardwareOffloadConfig.Name).ToNot(BeEmpty(), "The selected node's MachineConfig must belong to a MachineConfigPool")
-			By("Enabling OVS hardware offload for MachineConfigPool " + pool.Spec.OvsHardwareOffloadConfig.Name)
-		}
 		Expect(clients.Create(context.Background(), pool)).To(Succeed())
 		for _, intf := range interfaces {
 			By("Testing device " + nameVendorDeviceID(intf) + " on node " + testNode)
@@ -116,7 +98,7 @@ var _ = Describe("[sriov] Switchdev", Ordered, func() {
 			Eventually(func() int64 {
 				testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), testNode, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+				resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 				capacity, _ := resNum.AsInt64()
 				return capacity
 			}, 10*time.Minute, time.Second).Should(Equal(int64(numVfs)))

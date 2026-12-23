@@ -18,12 +18,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"os"
 	"strings"
 	"time"
 
-	ocpconfigapi "github.com/openshift/api/config/v1"
 	"github.com/spf13/cobra"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
@@ -106,7 +104,6 @@ func init() {
 	// Init Scheme
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(sriovnetworkv1.AddToScheme(scheme))
-	utilruntime.Must(ocpconfigapi.AddToScheme(scheme))
 
 	// Init logger
 	snolog.InitLog()
@@ -143,34 +140,6 @@ func configGlobalVariables() error {
 	return nil
 }
 
-func useKubeletKubeConfig() {
-	fnLogger := log.Log.WithName("sriov-network-config-daemon")
-
-	kubeconfig, err := clientcmd.LoadFromFile("/host/etc/kubernetes/kubeconfig")
-	if err != nil {
-		fnLogger.Error(err, "failed to load kubelet kubeconfig")
-	}
-	clusterName := kubeconfig.Contexts[kubeconfig.CurrentContext].Cluster
-	apiURL := kubeconfig.Clusters[clusterName].Server
-
-	urlPath, err := url.Parse(apiURL)
-	if err != nil {
-		fnLogger.Error(err, "failed to parse api url from kubelet kubeconfig")
-	}
-
-	// The kubernetes in-cluster functions don't let you override the apiserver
-	// directly; gotta "pass" it via environment vars.
-	fnLogger.V(0).Info("overriding kubernetes api", "new-url", apiURL)
-	err = os.Setenv("KUBERNETES_SERVICE_HOST", urlPath.Hostname())
-	if err != nil {
-		fnLogger.Error(err, "failed to set KUBERNETES_SERVICE_HOST environment variable")
-	}
-	err = os.Setenv("KUBERNETES_SERVICE_PORT", urlPath.Port())
-	if err != nil {
-		fnLogger.Error(err, "failed to set KUBERNETES_SERVICE_PORT environment variable")
-	}
-}
-
 func initFeatureGates(defaultConfig *sriovnetworkv1.SriovOperatorConfig) {
 	fnLogger := log.Log.WithName("initFeatureGates")
 	vars.FeatureGate.Set(defaultConfig.Spec.FeatureGates)
@@ -196,12 +165,6 @@ func runStartCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	var config *rest.Config
-
-	// On openshift we use the kubeconfig from kubelet on the node where the daemon is running
-	// this allow us to improve security as every daemon has access only to its own node
-	if vars.ClusterType == consts.ClusterTypeOpenshift {
-		useKubeletKubeConfig()
-	}
 
 	kubeconfig := os.Getenv("KUBECONFIG")
 	if kubeconfig != "" {

@@ -9,6 +9,6 @@ else
     --env IS_CONTAINER=TRUE \
     --volume "${PWD}:/go/src/github.com/k8snetworkplumbingwg/sriov-network-operator:z" \
     --workdir /go/src/github.com/k8snetworkplumbingwg/sriov-network-operator \
-    openshift/origin-release:golang-1.12 \
+    docker.io/library/golang:1.26 \
     ./hack/go-fmt.sh "${@}"
 fi

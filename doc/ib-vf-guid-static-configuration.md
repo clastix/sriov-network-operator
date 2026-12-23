@@ -56,7 +56,7 @@ Requirements for the config file:
 ### Deploy SriovNetworkNodePolicy
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: ib-policy

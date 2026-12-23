@@ -11,7 +11,7 @@ The SriovNetworkNodePolicy CRD is the key component of the SR-IOV network operat
 ## Basic SriovNetworkNodePolicy Example
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: policy-1
@@ -88,7 +88,7 @@ The operator discovers alternative interface names automatically and stores them
 Example `SriovNetworkNodeState` snippet:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodeState
 status:
   interfaces:
@@ -105,7 +105,7 @@ You can select a PF by using either:
 - an alternative interface name (for example, `sriov1`, `eth0`, `net1`)
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: policy-using-altname
@@ -125,7 +125,7 @@ spec:
 Alternative names also work with VF range notation:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: policy-with-altname-vf-range
@@ -156,7 +156,7 @@ In virtual environments (VMs):
 
 ```yaml
 # Example for virtual deployment with Intel NIC
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: vm-policy
@@ -207,7 +207,7 @@ spec:
 Set `externallyManaged: true` when you want to create VFs outside the operator:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: external-vfs
@@ -256,7 +256,7 @@ WantedBy=multi-user.target
 For RDMA workloads, set `isRdma: true` and ensure proper RDMA mode configuration:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: rdma-policy
@@ -279,7 +279,7 @@ See [RDMA Configuration Guide](rdma-configuration.md) for complete setup.
 For OVS hardware offload, configure NICs in switchdev mode:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: switchdev-policy

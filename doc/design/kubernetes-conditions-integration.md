@@ -59,7 +59,7 @@ Adding Kubernetes conditions to the SR-IOV Network Operator's CRDs is crucial fo
    - An administrator creates or updates a `SriovNetworkPoolConfig`
    - The only pool condition, `Ready`, is `True` when the current pool configuration is effective for every target node
    - `Ready=False` uses a specific reason and message to explain rollout progress, pool conflicts, or failures
-   - Regular-pool status includes `matchedNodeCount` and `readyNodeCount`; OpenShift hardware offload pools report unsupported readiness without counts
+   - Regular-pool status includes `matchedNodeCount` and `readyNodeCount`
 
 ### Goals
 
@@ -142,9 +142,6 @@ const (
     ReasonNodeSyncFailed              = "NodeSyncFailed"
     ReasonPoolConfigSyncFailed        = "PoolConfigSyncFailed"
     ReasonPoolConflict                = "PoolConflict"
-    ReasonMachineConfigPoolNotFound   = "MachineConfigPoolNotFound"
-    ReasonMachineConfigPoolUpdating   = "MachineConfigPoolUpdating"
-    ReasonMachineConfigPoolDegraded   = "MachineConfigPoolDegraded"
     ReasonStatusUnknown               = "StatusUnknown"
 )
 ```
@@ -269,11 +266,11 @@ When DRA is enabled and any active policy in the operator namespace fails resour
 ```go
 type SriovNetworkPoolConfigStatus struct {
     // MatchedNodeCount counts managed nodes targeted by a regular pool.
-    // Nil means unknown or not applicable to hardware offload MachineConfig pools.
+    // Nil means unknown.
     MatchedNodeCount *int32 `json:"matchedNodeCount,omitempty"`
 
     // ReadyNodeCount counts matched nodes where a regular pool is effective.
-    // Nil means unknown or not applicable to hardware offload MachineConfig pools.
+    // Nil means unknown.
     ReadyNodeCount *int32 `json:"readyNodeCount,omitempty"`
 
     ConditionStatus `json:",inline"`
@@ -281,7 +278,7 @@ type SriovNetworkPoolConfigStatus struct {
 ```
 
 **Conditions:**
-- For regular pools, `Ready=True` only when `matchedNodeCount > 0`, `readyNodeCount == matchedNodeCount`, and the current pool configuration is effective for every target node. Vanilla Kubernetes OVS configuration follows this NodeState-based flow, including named pools. OpenShift hardware-offload readiness is currently unsupported and has no node counts.
+- For regular pools, `Ready=True` only when `matchedNodeCount > 0`, `readyNodeCount == matchedNodeCount`, and the current pool configuration is effective for every target node. OVS configuration follows this NodeState-based flow, including named pools.
 - `Ready=False` for incomplete rollout, overlapping pools, missing targets, unsupported configuration, or application failure. Reason and message identify the blocker. `Ready=Unknown` means the controller cannot determine the outcome. `Progressing` and `Degraded` are not pool conditions.
 
 Pool readiness depends on its configuration path:
@@ -289,9 +286,7 @@ Pool readiness depends on its configuration path:
 - For regular pools, target nodes come from `nodeSelector` within the managed node set. Reject overlapping pool membership with `Ready=False`, reason `PoolConflict`; do not count conflicting nodes as ready. When the pool sets RDMA or OVS system configuration, count a node only when its NodeState records the current pool UID and generation and reports `Ready=True` for its current spec generation.
 - A pool that only sets `maxUnavailable` changes drain coordination, not host configuration. Count its selected nodes as ready once membership is unambiguous and the drain setting is accepted. Unrelated NodeState failures must not make this pool unready.
   Removing the last RDMA or OVS host setting switches to this drain-only readiness contract. `Ready=True` does not confirm that the daemon has finished processing removal of earlier host configuration.
-- OpenShift hardware offload pools report `Ready=False` with `UnsupportedConfiguration`; `matchedNodeCount` and `readyNodeCount` are absent. Previously reported counts are cleared when a regular pool switches to this path. Vanilla Kubernetes pools, including named hardware-offload pools, use the regular NodeState readiness and node counts. Aggregate status does not read or watch MachineConfigs or MachineConfigPools.
-
-TODO: Support OpenShift hardware-offload readiness after removing MachineConfig-related configuration and using the same flow as vanilla Kubernetes.
+- Named hardware-offload pools use the regular NodeState readiness and node counts.
 
 Regular-pool target selection and ready-node calculation must use the same managed-node scope.
 
@@ -362,7 +357,6 @@ Each controller uses the status patcher to apply conditions:
 **SriovOperatorConfig Controller:**
 - Set `Ready=True` with reason `OperatorConfigReady` on successful reconciliation
 - Set `Ready=False` with reason `OperatorConfigSyncFailed` on reconciliation or apply failures
-- Set `Ready=False` with reason `UnsupportedConfiguration` for unsupported settings such as HyperShift with `systemd` configuration mode
 
 **Config Daemon:**
 - Updates `SriovNetworkNodeState` conditions during sync operations
@@ -445,6 +439,4 @@ Testing covers condition handling, the status patcher, controller condition upda
 * Absent versus zero counts, count consistency, and bounded condition messages
 * Policy changes, policy overlap, NIC selector misses, and stale NodeState generations
 * Regular and drain-only pool counts, including overlapping pools and invalid selectors
-* Unsupported OpenShift hardware-offload conditions without counters, including clearing counters after switching from a regular pool
-* Aggregate controller startup on Kubernetes without MachineConfig CRDs
 * `kubectl wait` behavior after a new policy or pool generation

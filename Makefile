@@ -7,7 +7,7 @@ CURPATH=$(PWD)
 TARGET_DIR=$(CURPATH)/build/_output
 BIN_DIR=$(CURPATH)/bin
 KUBECONFIG?=$(HOME)/.kube/config
-export OPERATOR_EXEC?=oc
+export OPERATOR_EXEC?=kubectl
 
 BUILD_GOPATH=$(TARGET_DIR):$(TARGET_DIR)/vendor:$(CURPATH)/cmd
 IMAGE_BUILDER?=docker
@@ -23,15 +23,18 @@ DRA_CRDS=./deployment/sriov-network-operator-chart/crds/sriovnetwork.k8snetworkp
 	./deployment/sriov-network-operator-chart/crds/sriovnetwork.k8snetworkplumbingwg.io_sriovresourcepolicies.yaml
 DRA_TEST_CRDS=$(addprefix ./test/util/crds/,$(notdir $(DRA_CRDS)))
 
-export APP_NAME?=sriov-network-operator
-TARGET=$(TARGET_DIR)/bin/$(APP_NAME)
-IMAGE_REPO?=ghcr.io/k8snetworkplumbingwg
-IMAGE_TAG?=$(IMAGE_REPO)/$(APP_NAME):latest
-CONFIG_DAEMON_IMAGE_TAG?=$(IMAGE_REPO)/$(APP_NAME)-config-daemon:latest
-WEBHOOK_IMAGE_TAG?=$(IMAGE_REPO)/$(APP_NAME)-webhook:latest
-MAIN_PKG=cmd/manager/main.go
-export NAMESPACE?=openshift-sriov-network-operator
-export WATCH_NAMESPACE?=openshift-sriov-network-operator
+MODULE_NAME          ?= $(shell head -n1 go.mod | sed 's|module.*/||')
+GIT_HEAD_COMMIT      ?= $(shell git rev-parse --short HEAD)
+VERSION              ?= $(or $(shell git describe --abbrev=0 --tags 2>/dev/null),$(GIT_HEAD_COMMIT))
+GIT_REMOTE           ?= origin
+
+# The config daemon and webhook images append -config-daemon and -webhook to this name.
+CONTAINER_REPOSITORY ?= ghcr.io/clastix/$(MODULE_NAME)
+CHART_REPOSITORY     ?= oci://ghcr.io/clastix/charts
+CHART_NAME           = $(MODULE_NAME)-chart
+CHART_OUTPUT_DIR     = $(TARGET_DIR)/chart
+export NAMESPACE?=sriov-network-operator
+export WATCH_NAMESPACE?=sriov-network-operator
 export HOME?=$(PWD)
 export GOPATH?=$(shell go env GOPATH)
 export GO111MODULE=on
@@ -49,18 +52,19 @@ BUNDLE_DEFAULT_CHANNEL := --default-channel=$(DEFAULT_CHANNEL)
 endif
 BUNDLE_METADATA_OPTS ?= $(BUNDLE_CHANNELS) $(BUNDLE_DEFAULT_CHANNEL)
 
-# Image URL to use all building/pushing image targets
-IMG ?= controller:latest
 # Produce CRDs that work back to Kubernetes 1.11 (no version conversion)
 CRD_OPTIONS ?= "crd:crdVersions={v1}"
 
+HELM = $(BIN_DIR)/helm
+HELM_VERSION ?= v4.1.1
+YQ = $(BIN_DIR)/yq
 GOLANGCI_LINT = $(BIN_DIR)/golangci-lint
 # golangci-lint version should be updated periodically
 # we keep it fixed to avoid it from unexpectedly failing on the project
 # in case of a version bump
 GOLANGCI_LINT_VER = v2.7.2
 
-.PHONY: all build clean gendeepcopy test test-e2e test-e2e-k8s run image fmt sync-manifests test-e2e-conformance manifests update-codegen
+.PHONY: all build clean gendeepcopy test test-e2e test-e2e-k8s run fmt sync-manifests test-e2e-conformance manifests update-codegen
 
 all: generate lint build
 
@@ -73,10 +77,53 @@ clean:
 	@rm -rf $(TARGET_DIR)
 	@rm -rf $(BIN_DIR)
 
-image: ; $(info Building images...)
-	$(IMAGE_BUILDER) build -f $(DOCKERFILE) -t $(IMAGE_TAG) $(CURPATH) $(IMAGE_BUILD_OPTS)
-	$(IMAGE_BUILDER) build -f $(DOCKERFILE_CONFIG_DAEMON) -t $(CONFIG_DAEMON_IMAGE_TAG) $(CURPATH) $(IMAGE_BUILD_OPTS)
-	$(IMAGE_BUILDER) build -f $(DOCKERFILE_WEBHOOK) -t $(WEBHOOK_IMAGE_TAG) $(CURPATH) $(IMAGE_BUILD_OPTS)
+##@ Release
+
+.PHONY: image
+image: ## Build the three container images for VERSION without pushing.
+	$(IMAGE_BUILDER) build --build-arg VERSION_OVERRIDE=$(VERSION) -f $(DOCKERFILE) -t $(CONTAINER_REPOSITORY):$(VERSION) $(IMAGE_BUILD_OPTS) $(CURPATH)
+	$(IMAGE_BUILDER) build --build-arg VERSION_OVERRIDE=$(VERSION) -f $(DOCKERFILE_CONFIG_DAEMON) -t $(CONTAINER_REPOSITORY)-config-daemon:$(VERSION) $(IMAGE_BUILD_OPTS) $(CURPATH)
+	$(IMAGE_BUILDER) build --build-arg VERSION_OVERRIDE=$(VERSION) -f $(DOCKERFILE_WEBHOOK) -t $(CONTAINER_REPOSITORY)-webhook:$(VERSION) $(IMAGE_BUILD_OPTS) $(CURPATH)
+
+.PHONY: push
+push: image ## Build and push the three container images for VERSION.
+	$(IMAGE_BUILDER) push $(CONTAINER_REPOSITORY):$(VERSION)
+	$(IMAGE_BUILDER) push $(CONTAINER_REPOSITORY)-config-daemon:$(VERSION)
+	$(IMAGE_BUILDER) push $(CONTAINER_REPOSITORY)-webhook:$(VERSION)
+
+.PHONY: chart-package
+chart-package: $(HELM) $(YQ) ## Package the Helm Chart for VERSION from a temporary copy of its sources.
+	mkdir -p $(CHART_OUTPUT_DIR)
+	staging=$$(mktemp -d) && \
+	cp -r deployment/$(CHART_NAME) $$staging/ && \
+	YQ=$(YQ) VERSION=$(VERSION) CONTAINER_REPOSITORY=$(CONTAINER_REPOSITORY) hack/release/chart-update.sh $$staging/$(CHART_NAME) && \
+	$(HELM) package $$staging/$(CHART_NAME) --destination $(CHART_OUTPUT_DIR)
+
+.PHONY: chart
+chart: chart-package ## Package and push the Helm Chart for VERSION.
+	$(HELM) push $(CHART_OUTPUT_DIR)/$(CHART_NAME)-$(patsubst v%,%,$(VERSION)).tgz $(CHART_REPOSITORY)
+
+.PHONY: release
+release: release-check ## Lint, test, push images and chart for VERSION, then push the VERSION tag (make release VERSION=v0.1.0-rc1).
+	$(MAKE) lint test-pkg test-cmd test-api test-controllers
+	$(MAKE) release-check
+	$(MAKE) push
+	$(MAKE) chart
+	$(MAKE) release-tag
+
+.PHONY: release-check
+release-check: ## Check VERSION is set and valid, the tree is clean and the tag is not on the remote.
+	@if [[ "$(origin VERSION)" != "command line" && "$(origin VERSION)" != "environment" ]]; then echo "Set VERSION, e.g. make release VERSION=v0.1.0-rc1" >&2; exit 1; fi
+	@if [[ ! "$(VERSION)" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$$ ]]; then echo "Invalid VERSION: $(VERSION)" >&2; exit 1; fi
+	@if [[ -n "$$(git status --porcelain)" ]]; then echo "Working tree is not clean" >&2; exit 1; fi
+	@remote_tag=$$(git ls-remote --tags $(GIT_REMOTE) refs/tags/$(VERSION)) || { echo "Cannot read tags from $(GIT_REMOTE)" >&2; exit 1; }; \
+	if [[ -n "$$remote_tag" ]]; then echo "Tag $(VERSION) already exists on $(GIT_REMOTE)" >&2; exit 1; fi
+	@if git rev-parse -q --verify "refs/tags/$(VERSION)" >/dev/null && [[ "$$(git rev-parse "$(VERSION)^{commit}")" != "$$(git rev-parse HEAD)" ]]; then echo "Local tag $(VERSION) does not point at HEAD" >&2; exit 1; fi
+
+.PHONY: release-tag
+release-tag: release-check ## Create the VERSION tag on HEAD if missing and push it.
+	git rev-parse -q --verify "refs/tags/$(VERSION)" >/dev/null || git tag -a $(VERSION) -m "Release $(VERSION)"
+	git push $(GIT_REMOTE) $(VERSION)
 
 # Run tests
 test: generate lint manifests envtest
@@ -119,12 +166,12 @@ check-manifests: manifests
 
 sync-manifests-%: manifests
 	@mkdir -p manifests/$*
-	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.openshift.io_sriovibnetworks.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovibnetworks_crd.yaml
-	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.openshift.io_sriovnetworknodepolicies.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovnetworknodepolicy.crd.yaml
-	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.openshift.io_sriovnetworknodestates.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovnetworknodestate.crd.yaml
-	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.openshift.io_sriovoperatorconfigs.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovoperatorconfig.crd.yaml
-	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.openshift.io_sriovnetworks.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovnetwork.crd.yaml
-	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.openshift.io_ovsnetworks.yaml | awk 'NF' > manifests/$*/sriov-network-operator-ovsnetwork.yaml
+	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.clastix.io_sriovibnetworks.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovibnetworks_crd.yaml
+	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.clastix.io_sriovnetworknodepolicies.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovnetworknodepolicy.crd.yaml
+	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.clastix.io_sriovnetworknodestates.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovnetworknodestate.crd.yaml
+	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.clastix.io_sriovoperatorconfigs.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovoperatorconfig.crd.yaml
+	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.clastix.io_sriovnetworks.yaml | awk 'NF' > manifests/$*/sriov-network-operator-sriovnetwork.crd.yaml
+	sed '2{/---/d}' $(CRD_BASES)/sriovnetwork.clastix.io_ovsnetworks.yaml | awk 'NF' > manifests/$*/sriov-network-operator-ovsnetwork.yaml
 	@echo ""
 	@echo "*************************************************************************************************************************************************"
 	@echo "* Please manually update the sriov-network-operator.v4.7.0.clusterserviceversion.yaml and image-references files in the manifests/$* directory *"
@@ -179,11 +226,10 @@ skopeo:
 fakechroot:
 	if ! which fakechroot; then if [ -f /etc/redhat-release ]; then dnf -y install fakechroot; elif [ -f /etc/lsb-release ]; then sudo apt-get -y update; sudo apt-get -y install fakechroot; fi; fi
 
-$(BIN_DIR)/helm helm:
-	mkdir -p $(BIN_DIR)
-	curl -fsSL -o $(BIN_DIR)/get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
-	chmod 700 $(BIN_DIR)/get_helm.sh
-	HELM_INSTALL_DIR=$(BIN_DIR) $(BIN_DIR)/get_helm.sh
+.PHONY: helm
+helm: $(HELM) ## Download helm locally if necessary.
+$(HELM):
+	$(call go-install-tool,$(HELM),helm.sh/helm/v4/cmd/helm@$(HELM_VERSION))
 
 deploy-setup: export ADMISSION_CONTROLLERS_ENABLED?=false
 deploy-setup: skopeo install
@@ -192,7 +238,6 @@ deploy-setup: skopeo install
 deploy-setup-k8s: export NAMESPACE=sriov-network-operator
 deploy-setup-k8s: export CNI_BIN_PATH=/opt/cni/bin
 deploy-setup-k8s: export OPERATOR_EXEC=kubectl
-deploy-setup-k8s: export CLUSTER_TYPE=kubernetes
 deploy-setup-k8s: deploy-setup
 
 test-e2e-conformance: ginkgo
@@ -203,12 +248,6 @@ test-e2e-conformance-virtual-k8s-cluster-ci: ginkgo
 
 test-e2e-conformance-virtual-k8s-cluster: ginkgo
 	SKIP_DELETE=TRUE ./hack/run-e2e-conformance-virtual-cluster.sh
-
-test-e2e-conformance-virtual-ocp-cluster-ci: ginkgo
-	./hack/run-e2e-conformance-virtual-ocp.sh
-
-test-e2e-conformance-virtual-ocp-cluster: ginkgo
-	SKIP_DELETE=TRUE ./hack/run-e2e-conformance-virtual-ocp.sh
 
 redeploy-operator-virtual-cluster:
 	./hack/virtual-cluster-redeploy.sh
@@ -226,7 +265,7 @@ test-bindata-scripts: fakechroot
 	fakechroot ./test/scripts/kargs_test.sh
 
 test-%: generate manifests envtest
-	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use --bin-dir=/tmp -p path)" HOME="$(shell pwd)" go test `go list ./$*/... | grep -v "/mock" | grep -v "/pkg/client"` -coverprofile cover-$*-$(CLUSTER_TYPE).out -coverpkg ./... -v
+	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use --bin-dir=/tmp -p path)" HOME="$(shell pwd)" go test `go list ./$*/... | grep -v "/mock" | grep -v "/pkg/client"` -coverprofile cover-$*.out -coverpkg ./... -v
 
 GOCOVMERGE = $(BIN_DIR)/gocovmerge
 gocovmerge: ## Download gocovmerge locally if necessary.
@@ -269,15 +308,6 @@ lint: | $(GOLANGCI_LINT) ; $(info  running golangci-lint...) @ ## Run golangci-l
 $(BIN_DIR):
 	@mkdir -p $(BIN_DIR)
 
-YQ=$(BIN_DIR)/yq
 YQ_VERSION=v4.50.1
 $(YQ): | $(BIN_DIR); $(info installing yq)
 	@curl -fsSL -o $(YQ) https://github.com/mikefarah/yq/releases/download/$(YQ_VERSION)/yq_linux_amd64 && chmod +x $(YQ)
-
-.PHONY: chart-prepare-release
-chart-prepare-release: | $(YQ) ; ## prepare chart for release
-	@GITHUB_TAG=$(GITHUB_TAG) GITHUB_TOKEN=$(GITHUB_TOKEN) GITHUB_REPO_OWNER=$(GITHUB_REPO_OWNER) hack/release/chart-update.sh
-
-.PHONY: chart-push-release
-chart-push-release: ## push release chart
-	@GITHUB_TAG=$(GITHUB_TAG) GITHUB_TOKEN=$(GITHUB_TOKEN) GITHUB_REPO_OWNER=$(GITHUB_REPO_OWNER) hack/release/chart-push.sh

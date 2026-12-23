@@ -113,7 +113,7 @@ The operator will manage DeviceClass resources in two tiers:
 - For a `deviceType: vfio-pci` policy, the generated class also supplies a `VfConfig` with `driver: vfio-pci`. The driver uses this configuration to include `/dev/vfio/<group>` and `/dev/vfio/vfio` in the container's CDI specification. The `resourceFilters.drivers` selector alone does not configure container device access.
 - Policies sharing a resource name must agree on VFIO versus netdevice mode, even when they select different nodes. Admission rejects mixed pools in DRA mode; reconciliation also rejects them if admission was bypassed. An omitted device type is treated as netdevice.
 
-For example, `resourceName: dpdk_vfio` with resource prefix `openshift.io` generates:
+For example, `resourceName: dpdk_vfio` with resource prefix `clastix.io` generates:
 
 ```yaml
 apiVersion: resource.k8s.io/v1
@@ -121,12 +121,12 @@ kind: DeviceClass
 metadata:
   name: dpdk-vfio
 spec:
-  extendedResourceName: openshift.io/dpdk_vfio
+  extendedResourceName: clastix.io/dpdk_vfio
   selectors:
   - cel:
       expression: >-
         device.driver == "sriovnetwork.k8snetworkplumbingwg.io" &&
-        device.attributes["k8s.cni.cncf.io"].resourceName == "openshift.io/dpdk_vfio"
+        device.attributes["k8s.cni.cncf.io"].resourceName == "clastix.io/dpdk_vfio"
   config:
   - opaque:
       driver: sriovnetwork.k8snetworkplumbingwg.io
@@ -136,7 +136,7 @@ spec:
         driver: vfio-pci
 ```
 
-Pods request `openshift.io/dpdk_vfio` through container resource limits. Kubernetes
+Pods request `clastix.io/dpdk_vfio` through container resource limits. Kubernetes
 generates the ResourceClaim and includes the class configuration in its allocation
 result. The operator reconciles the entire DeviceClass spec, so manual class edits
 are not persistent. Workloads needing their own configuration can use an explicit
@@ -149,7 +149,7 @@ ResourceClaim or ResourceClaimTemplate with the basic DeviceClass instead.
 1. User creates `SriovNetworkNodePolicy` to configure SR-IOV devices
 2. Operator configures nodes (creates VFs, binds drivers, etc.)
 3. Operator deploys `sriov-network-device-plugin` DaemonSet
-4. Device plugin discovers VFs and exposes them as node resources (e.g., `openshift.io/sriov-nic: 8`)
+4. Device plugin discovers VFs and exposes them as node resources (e.g., `clastix.io/sriov-nic: 8`)
 5. User creates `SriovNetwork` CR which generates `NetworkAttachmentDefinition`
 6. User requests resources in Pod spec via `resources.limits`
 7. Kubelet allocates devices via device plugin and launches Pod
@@ -204,7 +204,7 @@ spec:
           selectors:
           - cel:
               # Attribute value is buildExtendedResourceName(resourceName), e.g. ResourcePrefix/resourceName
-              expression: device.attributes["k8s.cni.cncf.io"].resourceName == "openshift.io/intel_nic"
+              expression: device.attributes["k8s.cni.cncf.io"].resourceName == "clastix.io/intel_nic"
 ```
 
 **Example Pod using ResourceClaim:**
@@ -234,7 +234,7 @@ spec:
 The DRA integration will be controlled via the existing `featureGates` mechanism in the `SriovOperatorConfig` CR:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -369,12 +369,12 @@ metadata:
   name: intel-nic-attrs  # resourceNameToDeviceClassName(resourceName) + "-attrs"
   namespace: sriov-network-operator
   labels:
-    sriovnetwork.openshift.io/generated-by: sriov-network-operator
-    sriovnetwork.openshift.io/resource-pool: intel-nic
+    sriovnetwork.clastix.io/generated-by: sriov-network-operator
+    sriovnetwork.clastix.io/resource-pool: intel-nic
 spec:
   attributes:
     k8s.cni.cncf.io/resourceName:
-      string: "openshift.io/intel_nic"   # extended resource name (ResourcePrefix/resourceName)
+      string: "clastix.io/intel_nic"   # extended resource name (ResourcePrefix/resourceName)
 ```
 
 Example auto-generated `SriovResourcePolicy` (policy `rootDevices` are mapped to `pfPciAddresses`; no `rootDevices` field in the CRD). The operator adds a controller `ownerReferences` entry for the default `SriovOperatorConfig` using that resource's live, cluster-specific UID; it is omitted here so the example remains valid:
@@ -385,8 +385,8 @@ metadata:
   name: worker-1  # Same metadata.name as SriovNetworkNodeState / Node
   namespace: sriov-network-operator
   labels:
-    sriovnetwork.openshift.io/generated-by: sriov-network-operator
-    sriovnetwork.openshift.io/node: worker-1
+    sriovnetwork.clastix.io/generated-by: sriov-network-operator
+    sriovnetwork.clastix.io/node: worker-1
 spec:
   nodeSelector:
     nodeSelectorTerms:
@@ -398,7 +398,7 @@ spec:
   configs:
   - deviceAttributesSelector:
       matchLabels:
-        sriovnetwork.openshift.io/resource-pool: intel-nic
+        sriovnetwork.clastix.io/resource-pool: intel-nic
     resourceFilters:
     - vendors: ["8086"]       # From policy's nicSelector.vendor
       devices: ["154c"]       # From policy's nicSelector.deviceID (VF device ID)
@@ -528,7 +528,7 @@ spec:
 
 `SriovNetwork` and `SriovIBNetwork` CRs will continue to work in DRA mode, generating `NetworkAttachmentDefinition` resources. However, the `resourceName` field will have different semantics:
 
-- **Device Plugin Mode**: `resourceName` maps to device plugin resource (e.g., `openshift.io/sriov-nic`)
+- **Device Plugin Mode**: `resourceName` maps to device plugin resource (e.g., `clastix.io/sriov-nic`)
 - **DRA Mode**: `resourceName` is mapped to a `DeviceAttributes` CR and linked via `SriovResourcePolicy` to create resource pools
 
 **Not yet implemented:** validation or warnings when users try to use device plugin-style resource requests in pods when DRA mode is enabled. When per-resourceName DeviceClasses with `extendedResourceName` are present and the cluster `DRAExtendedResource` feature gate is enabled, pods may continue using `resources.limits` with the same extended resource names as device plugin mode.
@@ -587,7 +587,7 @@ Phases 1–2 are largely **complete** in the current codebase. Phase 3+ (integra
 2. Implement `DeviceAttributes` generation logic:
    - For each unique `resourceName` across all policies, create a `DeviceAttributes` CR
    - The `DeviceAttributes` CR contains the `resourceName` as a string attribute
-   - Label each `DeviceAttributes` CR with a pool identifier (e.g., `sriovnetwork.openshift.io/resource-pool: <name>`)
+   - Label each `DeviceAttributes` CR with a pool identifier (e.g., `sriovnetwork.clastix.io/resource-pool: <name>`)
 3. Implement per-node policy generation logic:
    - Create `SriovResourcePolicy` CRs based on policies (one per node with applicable policies)
    - Name policies with the same metadata.name as the Node / SriovNetworkNodeState
@@ -686,7 +686,7 @@ This basic DeviceClass:
   - Command-line arguments to the DRA driver
   - Environment variables in the DRA driver container spec (including `CONFIGURATION_MODE=MULTUS`; NRI plugin settings are not used)
   - Volume mounts for CDI root and other paths
-- DRA driver node placement uses `ConfigDaemonNodeSelector` only (unlike device plugin, it does not require `sriovnetwork.openshift.io/device-plugin=Enabled` node label)
+- DRA driver node placement uses `ConfigDaemonNodeSelector` only (unlike device plugin, it does not require `sriovnetwork.clastix.io/device-plugin=Enabled` node label)
 
 **2. CRD Management**
 - The `SriovResourcePolicy` and `DeviceAttributes` CRDs will be vendored from the DRA driver project into the operator's Helm chart
@@ -729,7 +729,7 @@ Instead of managing `SriovResourcePolicy`/`DeviceAttributes` CR lifecycle via no
 
 **Init Container in DRA Driver DaemonSet (same pattern as device plugin):**
 
-The init container runs the config daemon's `wait-for-config` command (no kubectl, no node label). The init container sets a pod annotation (`sriovnetwork.openshift.io/device-plugin-wait-config`) on the DRA driver pod; the config daemon removes this annotation after SR-IOV configuration is applied on the node. Once the annotation is removed, the init container exits and the DRA driver starts.
+The init container runs the config daemon's `wait-for-config` command (no kubectl, no node label). The init container sets a pod annotation (`sriovnetwork.clastix.io/device-plugin-wait-config`) on the DRA driver pod; the config daemon removes this annotation after SR-IOV configuration is applied on the node. Once the annotation is removed, the init container exits and the DRA driver starts.
 
 ```yaml
 initContainers:
@@ -755,7 +755,7 @@ initContainers:
 
 1. **Initial Setup:**
    - Operator creates `DeviceAttributes` CRs (one per unique `resourceName`) and `SriovResourcePolicy` CRs (one per node) based on policies
-   - DRA driver pods start; init container sets pod annotation `sriovnetwork.openshift.io/device-plugin-wait-config` and blocks
+   - DRA driver pods start; init container sets pod annotation `sriovnetwork.clastix.io/device-plugin-wait-config` and blocks
    - Config daemon completes configuration and removes that annotation from the DRA driver pod
    - Init container exits, DRA driver starts and discovers VFs
 
@@ -766,7 +766,7 @@ initContainers:
    - Init container exits, DRA driver discovers VFs with updated configuration
 
 3. **Signal:**
-   - Pod annotation `sriovnetwork.openshift.io/device-plugin-wait-config`: init container sets it; config daemon removes it when configuration is done (same as device plugin). No node label or kubectl in the wait path.
+   - Pod annotation `sriovnetwork.clastix.io/device-plugin-wait-config`: init container sets it; config daemon removes it when configuration is done (same as device plugin). No node label or kubectl in the wait path.
 
 **Implementation (as built):** see `buildDeviceAttributesCR()`, `buildPolicyConfig()`, and `renderSriovResourcePolicyForNode()` in `controllers/sriovnetworknodepolicy_dra.go`.
 
@@ -783,7 +783,7 @@ initContainers:
 - One `SriovResourcePolicy` per node: `metadata.name` = node name (e.g. `worker-1`, same as `SriovNetworkNodeState`)
 - One `DeviceAttributes` per unique `resourceName`: `<device-class-name>-attrs` (e.g., `intel-nic-attrs` where device-class-name is `resourceNameToDeviceClassName(resourceName)`)
 - `SriovResourcePolicy` uses node selector to target exactly one node
-- `DeviceAttributes` are linked to policies via label `sriovnetwork.openshift.io/resource-pool`
+- `DeviceAttributes` are linked to policies via label `sriovnetwork.clastix.io/resource-pool`
 
 **State Machine:**
 
@@ -820,7 +820,7 @@ When Policy Changes:
 |--------|--------------|-------------------|
 | Signal mechanism | Init sets pod annotation; daemon removes it | Same: init sets pod annotation; daemon removes it |
 | Blocking | Init waits until annotation removed | Same |
-| State source | Pod annotation `sriovnetwork.openshift.io/device-plugin-wait-config` | Same annotation |
+| State source | Pod annotation `sriovnetwork.clastix.io/device-plugin-wait-config` | Same annotation |
 | Config resources | ConfigMap (per-node data) | SriovResourcePolicy CRs (per-node) + DeviceAttributes CRs (per-resourceName) |
 | Config lifecycle | ConfigMap always present | Specs updated in place; obsolete generated CRs deleted during reconcile |
 
@@ -843,12 +843,12 @@ See the [DRA user guide](../advanced-features.md#6-dynamic-resource-allocation-d
   - Operator starts creating/updating `DeviceAttributes` CRs (per unique `resourceName`) and per-node `SriovResourcePolicy` CRs from policies (for nodes with a `SriovNetworkNodeState`; skips nodes where node state is not yet created)
   - Operator creates per-resourceName DeviceClasses with `extendedResourceName` via `syncExtendedResourceDeviceClasses()`
 - When switching to device plugin mode:
-  - Operator deletes all auto-generated `SriovResourcePolicy`, `DeviceAttributes`, and extended-resource `DeviceClass` CRs (label `sriovnetwork.openshift.io/generated-by: sriov-network-operator`)
+  - Operator deletes all auto-generated `SriovResourcePolicy`, `DeviceAttributes`, and extended-resource `DeviceClass` CRs (label `sriovnetwork.clastix.io/generated-by: sriov-network-operator`)
   - Operator deploys device plugin DaemonSet and removes DRA driver DaemonSet
   - Operator resumes updating `device-plugin-config` ConfigMap
 
 **4. Resource Naming**
-- Extended resource name (device plugin and DRA attribute value): `<prefix>/<resourceName>` with underscores preserved (e.g. `openshift.io/intel_nic`)
+- Extended resource name (device plugin and DRA attribute value): `<prefix>/<resourceName>` with underscores preserved (e.g. `clastix.io/intel_nic`)
 - DeviceClass metadata.name: DNS-safe form via `resourceNameToDeviceClassName()` (e.g. `intel-nic`)
 - DRA also supports ResourceClaim-based allocation via DeviceClass + optional CEL selectors
 
@@ -1014,14 +1014,14 @@ spec:
   selectors:
   - cel:
       expression: device.driver == 'sriovnetwork.k8snetworkplumbingwg.io'
-  extendedResourceName: openshift.io/intel_nic  # Maps to device plugin resource name
+  extendedResourceName: clastix.io/intel_nic  # Maps to device plugin resource name
 ```
 
 Pods can then request:
 ```yaml
 resources:
   limits:
-    openshift.io/intel_nic: 2  # Works like device plugin!
+    clastix.io/intel_nic: 2  # Works like device plugin!
 ```
 
 2. **Implicit Extended Resource with Special Prefix:**
@@ -1050,7 +1050,7 @@ When DRA is enabled, the operator automatically creates a `DeviceClass` for each
 
 From this policy:
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: policy-intel-nic
@@ -1066,23 +1066,23 @@ spec:
   numVfs: 8
 ```
 
-Generate this DeviceClass (extended resource name uses `ResourcePrefix/resourceName`, e.g. `openshift.io/intel_nic`; CEL matches that same value):
+Generate this DeviceClass (extended resource name uses `ResourcePrefix/resourceName`, e.g. `clastix.io/intel_nic`; CEL matches that same value):
 ```yaml
 apiVersion: resource.k8s.io/v1
 kind: DeviceClass
 metadata:
   name: intel-nic  # resourceNameToDeviceClassName(resourceName)
   labels:
-    sriovnetwork.openshift.io/generated-by: sriov-network-operator
-    sriovnetwork.openshift.io/resource-name: intel_nic
+    sriovnetwork.clastix.io/generated-by: sriov-network-operator
+    sriovnetwork.clastix.io/resource-name: intel_nic
 spec:
-  extendedResourceName: openshift.io/intel_nic   # buildExtendedResourceName(resourceName)
+  extendedResourceName: clastix.io/intel_nic   # buildExtendedResourceName(resourceName)
   selectors:
   - cel:
       expression: |
         device.driver == "sriovnetwork.k8snetworkplumbingwg.io" &&
         has(device.attributes["k8s.cni.cncf.io"].resourceName) &&
-        device.attributes["k8s.cni.cncf.io"].resourceName == "openshift.io/intel_nic"
+        device.attributes["k8s.cni.cncf.io"].resourceName == "clastix.io/intel_nic"
 ```
 
 **Pod Compatibility:**
@@ -1102,9 +1102,9 @@ spec:
     image: myapp:latest
     resources:
       limits:
-        openshift.io/intel_nic: 2  # Same as device plugin!
+        clastix.io/intel_nic: 2  # Same as device plugin!
       requests:
-        openshift.io/intel_nic: 2
+        clastix.io/intel_nic: 2
 ```
 
 #### Implementation Considerations
@@ -1130,14 +1130,14 @@ Two types of DeviceClass:
 - Deleted when no policies use that `resourceName` anymore, or when DRA is disabled
 - Includes extended resource mapping (`extendedResourceName`)
 - Naming: convert `resourceName` to valid DeviceClass name (e.g., `intel_nic` → `intel-nic`)
-- Cluster-scoped; identified and cleaned up by label `sriovnetwork.openshift.io/generated-by: sriov-network-operator` (no `ownerReferences`)
+- Cluster-scoped; identified and cleaned up by label `sriovnetwork.clastix.io/generated-by: sriov-network-operator` (no `ownerReferences`)
 
 **3. CEL Expression Generation**
 
 The operator generates CEL expressions that match the DRA driver's device attributes:
 ```go
 func buildDeviceClassCEL(resourceName string) string {
-    extendedName := buildExtendedResourceName(resourceName) // e.g. openshift.io/intel_nic
+    extendedName := buildExtendedResourceName(resourceName) // e.g. clastix.io/intel_nic
     return fmt.Sprintf(
         `device.driver == "sriovnetwork.k8snetworkplumbingwg.io" && ` +
         `has(device.attributes["k8s.cni.cncf.io"].resourceName) && ` +
@@ -1205,7 +1205,7 @@ Key behaviors covered:
 3. `SriovResourcePolicy` CR created per node with correct `deviceAttributesSelector`, filters (including `linkType`), and hostname nodeSelector
 4. Extended-resource `DeviceClass` CR created per unique `resourceName`
 5. Obsolete generated CRs deleted on policy/node changes and DRA disable
-6. DRA driver init/wait uses pod annotation `sriovnetwork.openshift.io/device-plugin-wait-config` (not node labels)
+6. DRA driver init/wait uses pod annotation `sriovnetwork.clastix.io/device-plugin-wait-config` (not node labels)
 
 #### Planned Integration / E2E Tests
 

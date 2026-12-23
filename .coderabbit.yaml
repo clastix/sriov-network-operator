@@ -116,10 +116,10 @@ reviews:
         - Verify that validation covers edge cases: empty strings, negative numbers,
           overlapping VF ranges, conflicting policies on the same PF (Physical Function)
 
-    # ── Kubernetes/OpenShift manifests ────────────────────────────
+    # ── Kubernetes manifests ────────────────────────────
     - path: "**/*.{yaml,yml}"
       instructions: |
-        If this is a Kubernetes/OpenShift manifest:
+        If this is a Kubernetes manifest:
         - securityContext: runAsNonRoot, readOnlyRootFilesystem,
           allowPrivilegeEscalation: false where applicable
         - Drop ALL capabilities, add only what is required
@@ -204,8 +204,6 @@ reviews:
         - Flag known CVEs (cross-ref osv.dev)
         - Check for replace directives pointing to forks — ensure they are
           intentional and documented
-        - This project depends on openshift/api and openshift/client-go for
-          OpenShift compatibility — version bumps of these should be coordinated
 
     # ── CI/CD & GitHub Actions ───────────────────────────────────
     - path: ".github/workflows/**/*"

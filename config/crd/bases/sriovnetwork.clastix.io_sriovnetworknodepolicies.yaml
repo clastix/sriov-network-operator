@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
-  name: sriovnetworknodepolicies.sriovnetwork.openshift.io
+  name: sriovnetworknodepolicies.sriovnetwork.clastix.io
 spec:
-  group: sriovnetwork.openshift.io
+  group: sriovnetwork.clastix.io
   names:
     kind: SriovNetworkNodePolicy
     listKind: SriovNetworkNodePolicyList

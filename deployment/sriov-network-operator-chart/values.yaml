@@ -13,8 +13,7 @@ operator:
   nodeSelector: {}
   # custom extra environment variables for the operator container
   extraEnv: {}
-  # TLS configuration for admission webhooks and metrics proxy (Kubernetes only).
-  # On OpenShift, TLS settings are read from the config.openshift.io/v1 APIServer TLS profile.
+  # TLS configuration for admission webhooks and metrics proxy.
   # Leave empty to use Go defaults.
   tls:
     # Comma-separated list of TLS cipher suites (IANA names).
@@ -43,9 +42,8 @@ operator:
                 values: [""]
   nameOverride: ""
   fullnameOverride: ""
-  resourcePrefix: "openshift.io"
+  resourcePrefix: "clastix.io"
   cniBinPath: "/opt/cni/bin"
-  clusterType: "kubernetes"
   # minimal amount of time (in minutes) the operator will wait before removing
   # stale SriovNetworkNodeState objects (objects that doesn't match node with the daemon)
   # "0" means no extra delay, in this case the CR will be removed by the next reconcilation cycle (may take up to 5 minutes)
@@ -143,8 +141,8 @@ supportedExtraNICs: []
 
 # Image URIs for sriov-network-operator components
 images:
-  operator: ghcr.io/k8snetworkplumbingwg/sriov-network-operator
-  sriovConfigDaemon: ghcr.io/k8snetworkplumbingwg/sriov-network-operator-config-daemon
+  operator: ghcr.io/clastix/sriov-network-operator
+  sriovConfigDaemon: ghcr.io/clastix/sriov-network-operator-config-daemon
   sriovCni: ghcr.io/k8snetworkplumbingwg/sriov-cni
   ibSriovCni: ghcr.io/k8snetworkplumbingwg/ib-sriov-cni
   ovsCni: ghcr.io/k8snetworkplumbingwg/ovs-cni-plugin
@@ -152,7 +150,7 @@ images:
   sriovDevicePlugin: ghcr.io/k8snetworkplumbingwg/sriov-network-device-plugin
   sriovDraDriver: ghcr.io/k8snetworkplumbingwg/dra-driver-sriov
   resourcesInjector: ghcr.io/k8snetworkplumbingwg/network-resources-injector
-  webhook: ghcr.io/k8snetworkplumbingwg/sriov-network-operator-webhook
+  webhook: ghcr.io/clastix/sriov-network-operator-webhook
   metricsExporter: ghcr.io/k8snetworkplumbingwg/sriov-network-metrics-exporter
   metricsExporterKubeRbacProxy: quay.io/brancz/kube-rbac-proxy:v0.23.0
 

@@ -3,31 +3,11 @@
 ## Prerequisites
 
 1. A supported SRIOV hardware on the cluster nodes. Supported models can be found [here](supported-hardware.md).
-2. Kubernetes or Openshift cluster running on bare metal nodes.
+2. Kubernetes cluster running on bare metal nodes.
 3. Multus-cni is deployed as default CNI plugin, and there is a default CNI plugin (flannel, ovn-kubernetes etc.) available for Multus-cni.
 4. On RedHat Enterprise Linux and Ubuntu operating systems, the `rdma-core` package must be installed to support RDMA resource provisioning. On RedHat CoreOS the package installation is not required.
 
 ## Installation
-
-### OpenShift
-
-For OpenShift clusters, you can use the Operator Lifecycle Manager (OLM) or deploy manually:
-
-**Option 1: Using OLM (Recommended)**
-```bash
-# The operator is available in OperatorHub
-# Install through the OpenShift Console or using CLI
-```
-
-**Option 2: Manual Deployment**
-```bash
-# Clone the repository (for development/testing)
-git clone https://github.com/k8snetworkplumbingwg/sriov-network-operator.git
-cd sriov-network-operator
-
-# Deploy the operator
-make deploy-setup
-```
 
 ### Kubernetes
 
@@ -51,10 +31,10 @@ chmod 500 get_helm.sh
 helm install -n sriov-network-operator --create-namespace \
   --set sriovOperatorConfig.deploy=true \
   sriov-network-operator \
-  oci://ghcr.io/k8snetworkplumbingwg/sriov-network-operator-chart
+  oci://ghcr.io/clastix/charts/sriov-network-operator-chart
 ```
 
-**Note:** The Helm chart is available as a container image at [ghcr.io/k8snetworkplumbingwg/sriov-network-operator-chart](https://github.com/k8snetworkplumbingwg/sriov-network-operator/pkgs/container/sriov-network-operator-chart)
+**Note:** The Helm chart is available as a container image at [ghcr.io/clastix/charts/sriov-network-operator-chart](https://github.com/clastix/sriov-network-operator/pkgs/container/charts%2Fsriov-network-operator-chart)
 
 #### Enable Webhooks (Optional)
 
@@ -72,7 +52,7 @@ helm install -n sriov-network-operator --create-namespace \
   --set operator.admissionControllers.certificates.certManager.enabled=true \
   --set operator.admissionControllers.certificates.certManager.generateSelfSigned=true \
   sriov-network-operator \
-  oci://ghcr.io/k8snetworkplumbingwg/sriov-network-operator-chart
+  oci://ghcr.io/clastix/charts/sriov-network-operator-chart
 ```
 
 **Option 2: Using Pre-created Certificates**
@@ -87,7 +67,7 @@ helm install -n sriov-network-operator \
   --set sriovOperatorConfig.deploy=true \
   --set operator.admissionControllers.enabled=true \
   sriov-network-operator \
-  oci://ghcr.io/k8snetworkplumbingwg/sriov-network-operator-chart
+  oci://ghcr.io/clastix/charts/sriov-network-operator-chart
 ```
 
 #### Pod Security Standards
@@ -97,7 +77,7 @@ For clusters with Pod Security Admission enabled, label the namespace:
 kubectl label ns sriov-network-operator pod-security.kubernetes.io/enforce=privileged
 ```
 
-By default, the operator will be deployed in namespace 'sriov-network-operator' for Kubernetes cluster and on 'openshift-sriov-network-operator' for openshift, you can check if the deployment is finished successfully.
+By default, the operator will be deployed in namespace 'sriov-network-operator' , you can check if the deployment is finished successfully.
 
 ```bash
 $ kubectl get -n sriov-network-operator all
@@ -127,9 +107,9 @@ After the operator gets installed, you can configure it with creating the custom
 Here comes an example. As you can see, there are 2 SR-IOV NICs from Intel.
 
 ```bash
-$ kubectl get sriovnetworknodestates.sriovnetwork.openshift.io -n sriov-network-operator node-1 -o yaml
+$ kubectl get sriovnetworknodestates.sriovnetwork.clastix.io -n sriov-network-operator node-1 -o yaml
 
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodeState
 spec: ...
 status:
@@ -151,7 +131,7 @@ status:
 You can choose the NIC you want when creating SriovNetworkNodePolicy CR, by specifying the 'nicSelector'.
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: policy-1
@@ -174,7 +154,7 @@ spec:
 After applying your SriovNetworkNodePolicy CR, check the status of SriovNetworkNodeState again, you should be able to see the NIC has been configured as instructed.
 
 ```bash
-$ kubectl get sriovnetworknodestates.sriovnetwork.openshift.io -n sriov-network-operator node-1 -o yaml
+$ kubectl get sriovnetworknodestates.sriovnetwork.clastix.io -n sriov-network-operator node-1 -o yaml
 
 ...
 - Vfs:
@@ -212,7 +192,7 @@ $ kubectl get no -o json | jq -r '[.items[] | {name:.metadata.name, allocable:.s
       "ephemeral-storage": "965895780801",
       "hugepages-1Gi": "0",
       "hugepages-2Mi": "0",
-      "openshift.io/intel-nics": "3",
+      "clastix.io/intel-nics": "3",
       "memory": "196706684Ki",
       "pods": "110"
     }
@@ -225,7 +205,7 @@ Now you can create a SriovNetwork CR which refer to the 'resourceName' defined i
 Here is an example:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: example-sriovnetwork
@@ -247,12 +227,6 @@ spec:
 ```
 
 ## Uninstallation
-
-### OpenShift
-
-```bash
-make undeploy
-```
 
 ### Kubernetes
 

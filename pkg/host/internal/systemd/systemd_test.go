@@ -351,12 +351,14 @@ lastSyncError: ""`)
 			err = os.WriteFile(path.Join(tempDir, consts.SriovPostNetworkServicePath), []byte("test"), 0644)
 			Expect(err).ToNot(HaveOccurred())
 
-			err = s.CleanSriovFilesFromHost(false)
+			err = s.CleanSriovFilesFromHost()
 			Expect(err).ToNot(HaveOccurred())
+			Expect(path.Join(tempDir, consts.SriovServicePath)).ToNot(BeAnExistingFile())
+			Expect(path.Join(tempDir, consts.SriovPostNetworkServicePath)).ToNot(BeAnExistingFile())
 		})
 
 		It("should not return error if the files don't exist", func() {
-			err := s.CleanSriovFilesFromHost(false)
+			err := s.CleanSriovFilesFromHost()
 			Expect(err).ToNot(HaveOccurred())
 		})
 	})

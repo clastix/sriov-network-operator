@@ -69,8 +69,6 @@ const (
 	// Device plugin bindata (constants.PluginPath) — keep resource names in sync with manifests.
 	devicePluginDaemonSetName            = "sriov-device-plugin"
 	devicePluginServiceAccountName       = "sriov-device-plugin"
-	devicePluginSCCRoleName              = "sriov-plugin"
-	devicePluginSCCRoleBindingName       = "sriov-device-plugin"
 	devicePluginPodAccessRoleName        = "sriov-device-plugin-pod-access"
 	devicePluginPodAccessRoleBindingName = "sriov-device-plugin-pod-access"
 
@@ -79,7 +77,6 @@ const (
 	deviceClassResourceName               = "DeviceClass"
 	mutatingWebhookConfigurationCRDName   = "MutatingWebhookConfiguration"
 	validatingWebhookConfigurationCRDName = "ValidatingWebhookConfiguration"
-	machineConfigCRDName                  = "MachineConfig"
 	trueString                            = "true"
 	defaultCNIBinPath                     = "/var/lib/cni/bin"
 	defaultDRADriverCDIRoot               = "/var/run/cdi"
@@ -215,7 +212,6 @@ func renderPluginDaemonObjs(dc *sriovnetworkv1.SriovOperatorConfig,
 	data.Data["Namespace"] = vars.Namespace
 	data.Data["SRIOVDevicePluginImage"] = os.Getenv("SRIOV_DEVICE_PLUGIN_IMAGE")
 	data.Data["SRIOVNetworkConfigDaemonImage"] = os.Getenv("SRIOV_NETWORK_CONFIG_DAEMON_IMAGE")
-	data.Data["ReleaseVersion"] = os.Getenv("RELEASEVERSION")
 	data.Data["ResourcePrefix"] = vars.ResourcePrefix
 	data.Data["ImagePullSecrets"] = GetImagePullSecrets()
 	data.Data["NodeSelectorField"] = GetNodeSelectorForDevicePlugin(dc)
@@ -259,7 +255,6 @@ func renderDRADriverObjs(dc *sriovnetworkv1.SriovOperatorConfig,
 	data.Data["Namespace"] = vars.Namespace
 	data.Data["SRIOVDRADriverImage"] = os.Getenv("SRIOV_DRA_DRIVER_IMAGE")
 	data.Data["SRIOVNetworkConfigDaemonImage"] = os.Getenv("SRIOV_NETWORK_CONFIG_DAEMON_IMAGE")
-	data.Data["ReleaseVersion"] = os.Getenv("RELEASEVERSION")
 	data.Data["ImagePullSecrets"] = GetImagePullSecrets()
 	data.Data["NodeSelectorField"] = GetNodeSelectorForDRADriver(dc)
 
@@ -571,11 +566,6 @@ func findNodePoolConfig(ctx context.Context, node *corev1.Node, c k8sclient.Clie
 	nodesInPools := map[string]interface{}{}
 
 	for _, npc := range npcl.Items {
-		// OpenShift hardware offload uses MachineConfigs rather than NodeStates.
-		if vars.ClusterType == constants.ClusterTypeOpenshift && npc.Spec.OvsHardwareOffloadConfig != nil && npc.Spec.OvsHardwareOffloadConfig.Name != "" {
-			continue
-		}
-
 		selector, err := npc.GetNodeSelector()
 		if err != nil {
 			logger.Error(err, "failed to create label selector from nodeSelector", "nodeSelector", npc.Spec.NodeSelector)
@@ -590,7 +580,7 @@ func findNodePoolConfig(ctx context.Context, node *corev1.Node, c k8sclient.Clie
 		err = c.List(ctx, nodeList, &k8sclient.ListOptions{LabelSelector: selector})
 		if err != nil {
 			logger.Error(err, "failed to list all the nodes matching the pool with label selector from nodeSelector",
-				"machineConfigPoolName", npc,
+				"poolConfigName", npc.Name,
 				"nodeSelector", npc.Spec.NodeSelector)
 			return nil, nil, err
 		}

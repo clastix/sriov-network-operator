@@ -17,7 +17,7 @@ Effective monitoring of SR-IOV infrastructure helps ensure:
 Enable the metrics exporter feature gate:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default

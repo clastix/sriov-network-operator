@@ -134,13 +134,7 @@ func (r *AggregateStatusReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 
 	for i := range pools.Items {
 		pool := &pools.Items[i]
-		var result aggregateResult
-		// TODO: remove this after we migrate the hw offload config for openshift to not use machineconfigs
-		if vars.ClusterType == constants.ClusterTypeOpenshift && pool.Spec.OvsHardwareOffloadConfig != nil && pool.Spec.OvsHardwareOffloadConfig.Name != "" {
-			result = offloadPoolStatus(pool)
-		} else {
-			result = regularPoolStatusFrom(pool, nodesErr, states, statesErr, memberships)
-		}
+		result := regularPoolStatusFrom(pool, nodesErr, states, statesErr, memberships)
 		if err := applyAggregateStatus(ctx, r.StatusPatcher, pool, pool.Status.MatchedNodeCount, pool.Status.ReadyNodeCount, pool.Status.Conditions, result); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -350,11 +344,6 @@ func selectPoolNodes(pools []sriovnetworkv1.SriovNetworkPoolConfig, nodes []core
 	for i := range pools {
 		pool := &pools[i]
 
-		// TODO: remove this after we migrate the hw offload config for openshift to not use machineconfigs
-		if vars.ClusterType == constants.ClusterTypeOpenshift && pool.Spec.OvsHardwareOffloadConfig != nil && pool.Spec.OvsHardwareOffloadConfig.Name != "" {
-			continue
-		}
-
 		// get the nodes that match the pool selector
 		selector, err := pool.GetNodeSelector()
 		if err != nil {
@@ -429,10 +418,4 @@ func aggregateNodes(generation int64, matched, ready int32, issues []aggregateIs
 		reason = issueReason(issues)
 	}
 	return aggregateKnown(generation, matched, ready, reason, aggregateMessage(ready, matched, issues, reason), isReady)
-}
-
-// TODO: Support OpenShift hardware-offload readiness after MachineConfig is removed and it uses the vanilla Kubernetes flow.
-func offloadPoolStatus(pool *sriovnetworkv1.SriovNetworkPoolConfig) aggregateResult {
-	return aggregateBlocked(pool.Generation, sriovnetworkv1.ReasonUnsupportedConfiguration,
-		"Hardware offload readiness is not supported yet")
 }

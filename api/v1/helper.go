@@ -31,10 +31,9 @@ import (
 )
 
 const (
-	LASTNETWORKNAMESPACE        = "operator.sriovnetwork.openshift.io/last-network-namespace"
-	NETATTDEFFINALIZERNAME      = "netattdef.finalizers.sriovnetwork.openshift.io"
-	POOLCONFIGFINALIZERNAME     = "poolconfig.finalizers.sriovnetwork.openshift.io"
-	OPERATORCONFIGFINALIZERNAME = "operatorconfig.finalizers.sriovnetwork.openshift.io"
+	LASTNETWORKNAMESPACE        = "operator.sriovnetwork.clastix.io/last-network-namespace"
+	NETATTDEFFINALIZERNAME      = "netattdef.finalizers.sriovnetwork.clastix.io"
+	OPERATORCONFIGFINALIZERNAME = "operatorconfig.finalizers.sriovnetwork.clastix.io"
 	ESwithModeLegacy            = "legacy"
 	ESwithModeSwitchDev         = "switchdev"
 
@@ -1385,7 +1384,6 @@ func (s *SriovNetworkNodeState) SetNodeStateDrainConditions(state DrainState, er
 }
 
 // SourceRevision records source identity in metadata without forcing daemon reconfiguration.
-// MachineConfigs use the same stamp to avoid re-rendering unchanged pool configuration.
 type SourceRevision struct {
 	Name       string    `json:"name,omitempty"`
 	UID        types.UID `json:"uid"`

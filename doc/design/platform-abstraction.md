@@ -1,5 +1,5 @@
 ---
-title: Platform and Orchestrator Abstraction
+title: Platform Abstraction
 authors:
   - sriov-network-operator team
 reviewers:
@@ -12,27 +12,25 @@ related-prs:
   - https://github.com/k8snetworkplumbingwg/sriov-network-operator/pull/899
 ---
 
-# Platform and Orchestrator Abstraction
+# Platform Abstraction
 
 ## Summary
 
-This design document describes the introduction of platform and orchestrator abstraction layers in the SR-IOV Network Operator. These abstractions separate platform-specific (infrastructure provider) logic from orchestrator-specific (Kubernetes distribution) logic, making it easier to add support for new infrastructure platforms and Kubernetes distributions.
+This design document describes the platform abstraction layer in the SR-IOV Network Operator. It isolates platform-specific (infrastructure provider) logic, making it easier to add support for new infrastructure platforms.
 
 ## Motivation
 
-The SR-IOV Network Operator has historically been tightly coupled to specific infrastructure platforms and Kubernetes distributions, particularly OpenShift. As the operator expanded to support different virtualization platforms like OpenStack, AWS and various Kubernetes distributions, the need for a clean abstraction layer became apparent.
+The SR-IOV Network Operator was originally tightly coupled to specific infrastructure platforms. As the operator expanded to support virtualization platforms like OpenStack and AWS, the need for a clean abstraction layer became apparent.
 
 ### Use Cases
 
 1. **Multi-Platform Support**: Enable the operator to run efficiently on different infrastructure platforms (bare metal, OpenStack, AWS, Oracle, etc.) with platform-specific optimizations
-2. **Multi-Orchestrator Support**: Support different Kubernetes distributions (vanilla Kubernetes, OpenShift, etc.) with orchestrator-specific behaviors
 
 ### Goals
 
-* Create a clean abstraction layer that separates platform-specific logic from orchestrator-specific logic
+* Create a clean abstraction layer that separates platform-specific logic from the core operator logic
 * Re-implement existing support for bare metal and OpenStack platforms using the new abstraction layer
-* Re-implement existing support for Kubernetes and OpenShift orchestrators using the new abstraction layer
-* Provide a plugin architecture that makes it easy to add new platforms and orchestrators
+* Provide a plugin architecture that makes it easy to add new platforms
 * Maintain backward compatibility with existing functionality
 * Enable better testability through interface-based design
 
@@ -47,13 +45,11 @@ The SR-IOV Network Operator has historically been tightly coupled to specific in
 
 1. **Daemon Startup**: The SR-IOV daemon detects the platform type by examining the node's provider ID and environment variables
 2. **Platform Initialization**: The appropriate platform implementation is instantiated using the factory pattern and initialized
-3. **Orchestrator Detection**: The orchestrator type is detected based on cluster APIs and characteristics
-4. **Device Discovery**: The platform interface discovers available SR-IOV devices using platform-specific methods
-5. **Plugin Selection**: The platform selects appropriate vendor plugins based on discovered devices and platform constraints
-6. **Configuration Application**: When SR-IOV configurations change, the daemon uses the platform interface to apply changes through the selected plugins
-7. **Node Management**: During node operations, the orchestrator interface handles any distribution-specific logic like cordon/uncordon coordination
+3. **Device Discovery**: The platform interface discovers available SR-IOV devices using platform-specific methods
+4. **Plugin Selection**: The platform selects appropriate vendor plugins based on discovered devices and platform constraints
+5. **Configuration Application**: When SR-IOV configurations change, the daemon uses the platform interface to apply changes through the selected plugins
 
-*NOTE:* The platform is detected at startup based on node metadata and environment variables, while the orchestrator is detected based on cluster characteristics and available APIs.
+*NOTE:* The platform is detected at startup based on node metadata and environment variables.
 
 ```mermaid
 flowchart TD
@@ -67,33 +63,21 @@ flowchart TD
     E --> G
     F --> G
 
-    G --> H[Orchestrator Detection]
-    H --> I{Orchestrator Type?}
-    I -->|OpenShift| J[OpenShift Orchestrator]
-    I -->|Kubernetes| K[Kubernetes Orchestrator]
-
-    J --> L[Device Discovery]
-    K --> L
+    G --> L[Device Discovery]
 
     L --> M[Plugin Selection]
     M --> N[Ready for Configuration]
 
     N --> O[SR-IOV Config Change?]
     O -->|Yes| P[Apply Configuration via Platform]
-    O -->|No| Q[Node Operation?]
+    O -->|No| O
 
     P --> R[Update Device State]
     R --> O
 
-    Q -->|Yes| S[Orchestrator Cordon/Uncordon Logic]
-    Q -->|No| O
-    S --> T[Platform Plugin Operations]
-    T --> O
-
     style A fill:#e1f5fe
     style N fill:#c8e6c9
     style P fill:#fff3e0
-    style S fill:#fce4ec
 ```
 
 ### API Extensions
@@ -137,42 +121,6 @@ type Interface interface {
 }
 ```
 
-#### Orchestrator Interface
-
-```golang
-type Interface interface {
-    // Name returns the name of the orchestrator implementation (e.g., "Kubernetes", "OpenShift").
-    // This is used for logging and identification purposes.
-    Name() string
-
-    // ClusterType returns the type of cluster orchestrator (OpenShift or Kubernetes).
-    // This is used to determine cluster-specific behavior throughout the operator.
-    ClusterType() consts.ClusterType
-
-    // Flavor returns the specific flavor of the cluster orchestrator.
-    // Most implementations return ClusterFlavorDefault for standard clusters.
-    // For OpenShift, this can be ClusterFlavorDefault (standard) or ClusterFlavorHypershift.
-    // If the implementation does not have a specific flavor, ClusterFlavorDefault should be returned.
-    Flavor() consts.ClusterFlavor
-
-    // BeforeDrainNode performs orchestrator-specific logic before draining a node.
-    // This is called by the drain controller before starting the node drain process.
-    // For OpenShift, this may pause the MachineConfigPool to prevent automatic reboots.
-    // Returns:
-    //   - bool: true if the drain can proceed, false if the orchestrator needs more time to prepare
-    //   - error: an error if the preparation failed
-    BeforeDrainNode(context.Context, *corev1.Node) (bool, error)
-
-    // AfterCompleteDrainNode performs orchestrator-specific logic after node draining is completed.
-    // This is called by the drain controller after the node has been successfully drained and uncordoned.
-    // For OpenShift, this may unpause the MachineConfigPool if this was the last node being drained.
-    // Returns:
-    //   - bool: true if the post-drain operations completed successfully, false if more time is needed
-    //   - error: an error if the post-drain operations failed
-    AfterCompleteDrainNode(context.Context, *corev1.Node) (bool, error)
-}
-```
-
 ### Implementation Details/Notes/Constraints
 
 #### Platform Implementations
@@ -198,21 +146,6 @@ type Interface interface {
    - Does not support systemd mode or bridge management
    - Treats each Elastic Network Adapter VF as a standalone device
    - Sets NetFilter field with AWS subnet ID for network isolation (format: `aws/NetworkID:<subnet-id>`)
-
-#### Orchestrator Implementations
-
-1. **Kubernetes Orchestrator (`pkg/orchestrator/kubernetes/`)**:
-   - Simple implementation with minimal cluster-specific logic
-   - No special drain/uncordon handling (returns true for all drain operations)
-   - Always returns ClusterFlavorDefault
-   - Suitable for vanilla Kubernetes clusters
-
-2. **OpenShift Orchestrator (`pkg/orchestrator/openshift/`)**:
-   - Complex drain handling with Machine Config Pool (MCP) management
-   - Supports both regular OpenShift (ClusterFlavorDefault) and Hypershift (ClusterFlavorHypershift) flavors
-   - Flavor detected by examining the Infrastructure resource (controlPlaneTopology field)
-   - Manages MCP pausing during node drain operations to prevent automatic node reboots
-   - Uses mutex to safely coordinate MCP pause/unpause operations across multiple nodes
 
 #### Platform Detection
 
@@ -245,7 +178,7 @@ Examples of provider IDs:
 
 #### Factory Pattern
 
-Both platform and orchestrator use factory patterns for instantiation, facilitating easy extensions for new implementations:
+Platforms are instantiated through a factory, facilitating easy extensions for new implementations:
 
 ```golang
 // Platform factory (pkg/platform/platform.go)
@@ -261,18 +194,6 @@ func New(platformType consts.PlatformTypes, hostHelpers helper.HostHelpersInterf
         return nil, fmt.Errorf("unknown platform type %s", platformType)
     }
 }
-
-// Orchestrator factory (pkg/orchestrator/orchestrator.go)
-func New(clusterType consts.ClusterType) (Interface, error) {
-    switch clusterType {
-    case consts.ClusterTypeOpenshift:
-        return openshift.New()
-    case consts.ClusterTypeKubernetes:
-        return kubernetes.New()
-    default:
-        return nil, fmt.Errorf("unknown cluster type: %s", clusterType)
-    }
-}
 ```
 
 ### Upgrade & Downgrade considerations
@@ -285,7 +206,7 @@ No user-facing API changes are required, and existing SR-IOV configurations will
 
 ### 1. Clear Separation of Concerns
 
-The abstraction separates infrastructure-specific logic (platform) from Kubernetes distribution-specific logic (orchestrator), making it easier to reason about and implement support for new platforms.
+The abstraction separates infrastructure-specific logic (platform) from the core operator logic, making it easier to reason about and implement support for new platforms.
 
 ### 2. Standardized Interface
 
@@ -359,15 +280,12 @@ This standardized approach ensures that new platforms integrate seamlessly with 
 
 ### Merged (PR #902)
 
-The base platform and orchestrator abstraction has been implemented and merged:
+The base platform abstraction has been implemented and merged:
 
 - ✅ Platform Interface definition (`pkg/platform/platform.go`)
-- ✅ Orchestrator Interface definition (`pkg/orchestrator/orchestrator.go`)
 - ✅ Bare Metal Platform implementation (`pkg/platform/baremetal/`)
 - ✅ OpenStack Platform implementation (`pkg/platform/openstack/`)
-- ✅ Kubernetes Orchestrator implementation (`pkg/orchestrator/kubernetes/`)
-- ✅ OpenShift Orchestrator implementation (`pkg/orchestrator/openshift/`)
-- ✅ Factory patterns for both abstractions
+- ✅ Factory pattern
 - ✅ Platform detection logic
 - ✅ Comprehensive unit tests
 - ✅ Mock interfaces for testing

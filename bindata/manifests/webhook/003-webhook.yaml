@@ -4,9 +4,7 @@ kind: MutatingWebhookConfiguration
 metadata:
   name: {{.SRIOVMutatingWebhookName}}
   annotations:
-    {{- if eq .ClusterType "openshift" }}
-    service.beta.openshift.io/inject-cabundle: "true"
-    {{- else if and (.CertManagerEnabled) (eq .ClusterType "kubernetes") }}
+    {{- if .CertManagerEnabled }}
     # Limitation: Certificate must be named as the secret it produces to avoid overcomplicating the logic with
     # more variables.
     cert-manager.io/inject-ca-from: {{.Namespace}}/{{.InjectorWebhookSecretName}}
@@ -28,7 +26,7 @@ webhooks:
         name: network-resources-injector-service
         namespace: {{.Namespace}}
         path: "/mutate"
-      {{- if and (not .CertManagerEnabled) (eq .ClusterType "kubernetes") }}
+      {{- if not .CertManagerEnabled }}
       caBundle: "{{.InjectorWebhookCA}}"
       {{- end }}
     rules:

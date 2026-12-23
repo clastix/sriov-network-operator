@@ -26,7 +26,7 @@ The following manufacturers are known to work:
 ### Activate "manageSoftwareBridges" featureGate
 
 ```
-kubectl patch sriovoperatorconfigs.sriovnetwork.openshift.io -n network-operator default --patch '{ "spec": { "featureGates": { "manageSoftwareBridges": true  } } }' --type='merge'
+kubectl patch sriovoperatorconfigs.sriovnetwork.clastix.io -n network-operator default --patch '{ "spec": { "featureGates": { "manageSoftwareBridges": true  } } }' --type='merge'
 ```
 
 
@@ -43,7 +43,7 @@ The following actions will apply to selected NICs:
 * create a separate OVS bridge (with default configuration that is suitable for HW-offloading with OVS-kernel dataplane) for each Physical Function (PF)
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: ovs-hw-offload
@@ -68,7 +68,7 @@ The fields defined in the [Bridge type](https://github.com/k8snetworkplumbingwg/
 The spec above will render to the similar SriovNetworkNodeState for matching nodes.
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodeState
 metadata:
   name: node-a
@@ -127,7 +127,7 @@ The PFs will be automatically attached to the bridges.
 ### Create kind: OVSNetwork CR
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: OVSNetwork
 metadata:
   name: ovs
@@ -168,9 +168,9 @@ spec:
     image: networkstatic/iperf3
     resources:
       requests:
-        openshift.io/switchdev: '1'
+        clastix.io/switchdev: '1'
       limits:
-        openshift.io/switchdev: '1'
+        clastix.io/switchdev: '1'
     command:
     - sh
     - -c

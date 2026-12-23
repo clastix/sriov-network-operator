@@ -13,16 +13,10 @@ spec:
     metadata:
       labels:
         name: sriov-network-operator
-      annotations:
-        openshift.io/required-scc: restricted-v2
     spec:
       affinity:
         nodeAffinity:
-          # In the context of Hypershift, the SR-IOV network
-          # Operator is deployed on Nodepools which are labeled
-          # as workers. So we relax the node affinity to prefer
-          # masters/control-plane when possible otherwise we
-          # schedule where it's possible.
+          # Prefer control-plane nodes when possible, otherwise schedule on any node.
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 1
               preference:
@@ -115,8 +109,6 @@ spec:
               value: 4.3.0
             - name: SRIOV_CNI_BIN_PATH
               value: $CNI_BIN_PATH
-            - name: CLUSTER_TYPE
-              value: $CLUSTER_TYPE
             - name: ADMISSION_CONTROLLERS_CERTIFICATES_OPERATOR_SECRET_NAME
               value: $ADMISSION_CONTROLLERS_CERTIFICATES_OPERATOR_SECRET_NAME
             - name: ADMISSION_CONTROLLERS_CERTIFICATES_INJECTOR_SECRET_NAME

@@ -21,46 +21,20 @@ import (
 
 func TestIsClusterStableWaitsForNodeRecovery(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		ready       corev1.ConditionStatus
-		cordoned    bool
-		annotations map[string]string
-		stable      bool
+		name     string
+		ready    corev1.ConditionStatus
+		cordoned bool
+		stable   bool
 	}{
 		{name: "ready Kubernetes node", ready: corev1.ConditionTrue, stable: true},
 		{name: "cordoned node", ready: corev1.ConditionTrue, cordoned: true},
 		{name: "missing readiness"},
 		{name: "not ready", ready: corev1.ConditionFalse},
 		{name: "kubelet stopped reporting", ready: corev1.ConditionUnknown},
-		{name: "MachineConfig update pending before reboot", ready: corev1.ConditionTrue, annotations: map[string]string{
-			"machineconfiguration.openshift.io/currentConfig": "rendered-worker-old",
-			"machineconfiguration.openshift.io/desiredConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/state":         "Done",
-		}},
-		{name: "MachineConfig reboot in progress", ready: corev1.ConditionUnknown, annotations: map[string]string{
-			"machineconfiguration.openshift.io/currentConfig": "rendered-worker-old",
-			"machineconfiguration.openshift.io/desiredConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/state":         "Working",
-		}},
-		{name: "MachineConfig update still working", ready: corev1.ConditionTrue, annotations: map[string]string{
-			"machineconfiguration.openshift.io/currentConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/desiredConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/state":         "Working",
-		}},
-		{name: "MachineConfig degraded", ready: corev1.ConditionTrue, annotations: map[string]string{
-			"machineconfiguration.openshift.io/currentConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/desiredConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/state":         "Degraded",
-		}},
-		{name: "MachineConfig rollout complete", ready: corev1.ConditionTrue, stable: true, annotations: map[string]string{
-			"machineconfiguration.openshift.io/currentConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/desiredConfig": "rendered-worker-new",
-			"machineconfiguration.openshift.io/state":         "Done",
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			node := &corev1.Node{
-				ObjectMeta: metav1.ObjectMeta{Name: "worker", Annotations: tc.annotations},
+				ObjectMeta: metav1.ObjectMeta{Name: "worker"},
 				Spec:       corev1.NodeSpec{Unschedulable: tc.cordoned},
 			}
 			if tc.ready != "" {

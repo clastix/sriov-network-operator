@@ -10,12 +10,12 @@ import (
 )
 
 func (dn *NodeReconciler) loadPlugins(ns *sriovnetworkv1.SriovNetworkNodeState, disabledPlugins []string) error {
-	funcLog := log.Log.WithName("loadPlugins").WithValues("platform", vars.PlatformType, "orchestrator", vars.ClusterType)
+	funcLog := log.Log.WithName("loadPlugins").WithValues("platform", vars.PlatformType)
 	funcLog.Info("loading plugins", "disabled", disabledPlugins)
 
 	mainPlugin, additionalPlugins, err := dn.platformInterface.GetVendorPlugins(ns)
 	if err != nil {
-		funcLog.Error(err, "Failed to load plugins", "platform", vars.PlatformType, "orchestrator", vars.ClusterType)
+		funcLog.Error(err, "Failed to load plugins", "platform", vars.PlatformType)
 		return err
 	}
 

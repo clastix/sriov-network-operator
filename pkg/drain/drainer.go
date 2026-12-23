@@ -15,7 +15,6 @@ import (
 	draconsts "github.com/k8snetworkplumbingwg/dra-driver-sriov/pkg/consts"
 
 	constants "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
-	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
 )
 
@@ -51,43 +50,26 @@ type DrainInterface interface {
 }
 
 type Drainer struct {
-	kubeClient   kubernetes.Interface
-	orchestrator orchestrator.Interface
+	kubeClient kubernetes.Interface
 }
 
-func NewDrainer(orchestrator orchestrator.Interface) (DrainInterface, error) {
+func NewDrainer() (DrainInterface, error) {
 	kclient, err := kubernetes.NewForConfig(vars.Config)
 	if err != nil {
 		return nil, err
 	}
 
 	return &Drainer{
-		kubeClient:   kclient,
-		orchestrator: orchestrator,
+		kubeClient: kclient,
 	}, err
 }
 
 // DrainNode the function cordon a node and drain pods from it
 // if fullNodeDrain true all the pods on the system will get drained
-// for openshift system we also pause the machine config pool this machine is part of it
 // onError callback is called immediately when drain errors occur (e.g., pod eviction failures)
 func (d *Drainer) DrainNode(ctx context.Context, node *corev1.Node, fullNodeDrain, singleNode bool, onError DrainErrorCallback) (bool, error) {
 	reqLogger := ctx.Value(constants.LoggerContextKey).(logr.Logger).WithName("drainNode")
 	reqLogger.Info("Node drain requested")
-
-	completed, err := d.orchestrator.BeforeDrainNode(ctx, node)
-	if err != nil {
-		wrappedErr := fmt.Errorf("failed to run BeforeDrainNode for orchestrator %s on node %s: %w",
-			d.orchestrator.ClusterType(), node.Name, err)
-		reqLogger.Error(wrappedErr, "BeforeDrainNode failed")
-		onError(wrappedErr)
-		return false, wrappedErr
-	}
-
-	if !completed {
-		reqLogger.Info("OpenshiftDrainNode did not finish re queue the node request")
-		return false, nil
-	}
 
 	// Check if we are on a single node, and we require a reboot/full-drain we just return
 	if fullNodeDrain && singleNode {
@@ -99,7 +81,7 @@ func (d *Drainer) DrainNode(ctx context.Context, node *corev1.Node, fullNodeDrai
 	reqLogger.Info("drainNode(): Start draining")
 
 	// Cordon the node first
-	if err = drain.RunCordonOrUncordon(drainHelper, node, true); err != nil {
+	if err := drain.RunCordonOrUncordon(drainHelper, node, true); err != nil {
 		wrappedErr := fmt.Errorf("failed to cordon node %s: %w", node.Name, err)
 		reqLogger.Error(wrappedErr, "drainNode(): Cordon failed")
 		onError(wrappedErr)
@@ -107,7 +89,7 @@ func (d *Drainer) DrainNode(ctx context.Context, node *corev1.Node, fullNodeDrai
 	}
 
 	// Run the drain - RunNodeDrain has its own 90 second timeout for retrying evictions
-	if err = drain.RunNodeDrain(drainHelper, node.Name); err != nil {
+	if err := drain.RunNodeDrain(drainHelper, node.Name); err != nil {
 		wrappedErr := fmt.Errorf("failed to drain node %s: %w", node.Name, err)
 		reqLogger.Error(wrappedErr, "drainNode(): Drain failed")
 		return false, wrappedErr
@@ -118,8 +100,6 @@ func (d *Drainer) DrainNode(ctx context.Context, node *corev1.Node, fullNodeDrai
 }
 
 // CompleteDrainNode run un-cordon for the requested node
-// for openshift system we also remove the pause from the machine config pool this node is part of
-// only if we are the last draining node on that pool
 func (d *Drainer) CompleteDrainNode(ctx context.Context, node *corev1.Node) (bool, error) {
 	logger := ctx.Value(constants.LoggerContextKey).(logr.Logger).WithName("CompleteDrainNode")
 
@@ -133,16 +113,8 @@ func (d *Drainer) CompleteDrainNode(ctx context.Context, node *corev1.Node) (boo
 		return false, err
 	}
 
-	// call the openshift complete drain to unpause the MCP
-	// only if we are the last draining node in the pool
-	completed, err := d.orchestrator.AfterCompleteDrainNode(ctx, node)
-	if err != nil {
-		logger.Error(err, fmt.Sprintf("failed to run AfterCompleteDrainNode for orchestrator %s", d.orchestrator.ClusterType()))
-		return false, err
-	}
-
-	logger.V(2).Info("CompleteDrainNode:()", "drainCompleted", completed)
-	return completed, nil
+	logger.V(2).Info("CompleteDrainNode(): node un-cordoned")
+	return true, nil
 }
 
 // createDrainHelper function to create a drain helper

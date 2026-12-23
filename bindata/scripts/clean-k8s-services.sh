@@ -1,10 +1,5 @@
 #!/bin/bash
 
-if [ "$CLUSTER_TYPE" == "openshift" ]; then
-  echo "openshift cluster"
-  exit
-fi
-
 chroot_path="/host"
 
 

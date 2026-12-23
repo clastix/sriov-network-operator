@@ -297,9 +297,8 @@ func (s *systemd) ReadSriovSupportedNics() ([]string, error) {
 
 // CleanSriovFilesFromHost removes SR-IOV related configuration and service files from the host system.
 // It deletes several systemd-related files including configuration paths, result paths, supported NICs path,
-// and service binary path. If not in an OpenShift environment, it also removes the main SR-IOV
-// service and post-networking service files.
-func (s *systemd) CleanSriovFilesFromHost(isOpenShift bool) error {
+// service binary path, and the main SR-IOV and post-networking service files.
+func (s *systemd) CleanSriovFilesFromHost() error {
 	err := os.Remove(utils.GetHostExtensionPath(consts.SriovSystemdConfigPath))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -320,16 +319,14 @@ func (s *systemd) CleanSriovFilesFromHost(isOpenShift bool) error {
 		return err
 	}
 
-	// in openshift we should not remove the systemd service it will be done by the machine config operator
-	if !isOpenShift {
-		err = os.Remove(utils.GetHostExtensionPath(consts.SriovServicePath))
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		err = os.Remove(utils.GetHostExtensionPath(consts.SriovPostNetworkServicePath))
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
+	err = os.Remove(utils.GetHostExtensionPath(consts.SriovServicePath))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+
+	err = os.Remove(utils.GetHostExtensionPath(consts.SriovPostNetworkServicePath))
+	if err != nil && !os.IsNotExist(err) {
+		return err
 	}
 
 	return nil

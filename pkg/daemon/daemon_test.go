@@ -3,7 +3,6 @@ package daemon_test
 import (
 	"context"
 	"fmt"
-	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -132,12 +131,6 @@ var _ = Describe("Daemon Controller", Ordered, func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		snolog.SetLogLevel(2)
-		// Check if the environment variable CLUSTER_TYPE is set
-		if clusterType, ok := os.LookupEnv("CLUSTER_TYPE"); ok && constants.ClusterType(clusterType) == constants.ClusterTypeOpenshift {
-			vars.ClusterType = constants.ClusterTypeOpenshift
-		} else {
-			vars.ClusterType = constants.ClusterTypeKubernetes
-		}
 
 		devicePluginPod := &corev1.Pod{
 			ObjectMeta: metav1.ObjectMeta{
@@ -172,7 +165,7 @@ var _ = Describe("Daemon Controller", Ordered, func() {
 
 		// daemon initialization default mocks
 		hostHelper.EXPECT().CheckRDMAEnabled().Return(true, nil)
-		hostHelper.EXPECT().CleanSriovFilesFromHost(vars.ClusterType == constants.ClusterTypeOpenshift).Return(nil)
+		hostHelper.EXPECT().CleanSriovFilesFromHost().Return(nil)
 		hostHelper.EXPECT().TryEnableTun()
 		hostHelper.EXPECT().TryEnableVhostNet()
 		hostHelper.EXPECT().PrepareNMUdevRule().Return(nil)
@@ -213,11 +206,9 @@ var _ = Describe("Daemon Controller", Ordered, func() {
 
 		hostHelper.EXPECT().ConfigSriovInterfaces(gomock.Any(), gomock.Any(), gomock.Any(), false).Do(
 			func(_, _, _, _ any) { discoverSriovReturn.ReplaceOriginalWithAfter() }).AnyTimes()
-		// k8s plugin for k8s cluster type
-		if vars.ClusterType == constants.ClusterTypeKubernetes {
-			hostHelper.EXPECT().ReadServiceManifestFile(gomock.Any()).Return(&hostTypes.Service{Name: "test"}, nil).AnyTimes()
-			hostHelper.EXPECT().ReadOvsServiceInjectionManifestFile(gomock.Any(), gomock.Any()).Return(&hostTypes.Service{Name: "test"}, nil).AnyTimes()
-		}
+		// k8s plugin
+		hostHelper.EXPECT().ReadServiceManifestFile(gomock.Any()).Return(&hostTypes.Service{Name: "test"}, nil).AnyTimes()
+		hostHelper.EXPECT().ReadOvsServiceInjectionManifestFile(gomock.Any(), gomock.Any()).Return(&hostTypes.Service{Name: "test"}, nil).AnyTimes()
 
 		platformMock.EXPECT().Init().Return(nil)
 		// TODO: remove this when adding unit tests for switchdev
@@ -264,7 +255,7 @@ var _ = Describe("Daemon Controller", Ordered, func() {
 				// AnnotationChangedPredicate fires when the informer's watch reconnects
 				// after a potential break (the re-list will see a changed annotation).
 				nodeStateCreateSeq++
-				nodeState.Annotations["test.sriov.openshift.io/create-seq"] = fmt.Sprintf("%d", nodeStateCreateSeq)
+				nodeState.Annotations["test.sriov.clastix.io/create-seq"] = fmt.Sprintf("%d", nodeStateCreateSeq)
 				_ = k8sClient.Update(context.Background(), nodeState)
 			}
 			g.Expect(nodeState.Status.SyncStatus).To(Equal(constants.SyncStatusSucceeded))
@@ -1142,7 +1133,7 @@ var _ = Describe("Daemon generation hand-off", func() {
 		hostHelper.EXPECT().CheckRDMAEnabled().Return(true, nil)
 		hostHelper.EXPECT().TryEnableTun()
 		hostHelper.EXPECT().TryEnableVhostNet()
-		hostHelper.EXPECT().CleanSriovFilesFromHost(gomock.Any()).Return(nil)
+		hostHelper.EXPECT().CleanSriovFilesFromHost().Return(nil)
 		hostHelper.EXPECT().PrepareNMUdevRule().Return(nil)
 		hostHelper.EXPECT().PrepareVFRepUdevRule().Return(nil)
 		hostHelper.EXPECT().DiscoverRDMASubsystem().Return("shared", nil).Times(2)
@@ -1217,7 +1208,7 @@ var _ = Describe("Daemon status generation", func() {
 		hostHelper.EXPECT().CheckRDMAEnabled().Return(true, nil)
 		hostHelper.EXPECT().TryEnableTun()
 		hostHelper.EXPECT().TryEnableVhostNet()
-		hostHelper.EXPECT().CleanSriovFilesFromHost(gomock.Any()).Return(nil)
+		hostHelper.EXPECT().CleanSriovFilesFromHost().Return(nil)
 		hostHelper.EXPECT().PrepareNMUdevRule().Return(nil)
 		hostHelper.EXPECT().PrepareVFRepUdevRule().Return(nil)
 		hostHelper.EXPECT().DiscoverRDMASubsystem().Return("shared", nil).AnyTimes()
@@ -1598,8 +1589,7 @@ func createNode(nodeName string) *corev1.Node {
 		ObjectMeta: metav1.ObjectMeta{
 			Name: nodeName,
 			Annotations: map[string]string{
-				constants.NodeDrainAnnotation:                     constants.DrainIdle,
-				"machineconfiguration.openshift.io/desiredConfig": "worker-1",
+				constants.NodeDrainAnnotation: constants.DrainIdle,
 			},
 			Labels: map[string]string{
 				"test": "",
@@ -1635,7 +1625,7 @@ func ensureEmptyNodeState(nodeName string) *sriovnetworkv1.SriovNetworkNodeState
 			Annotations: map[string]string{
 				constants.NodeStateDrainAnnotation:        constants.DrainIdle,
 				constants.NodeStateDrainAnnotationCurrent: constants.DrainIdle,
-				"test.sriov.openshift.io/create-seq":      fmt.Sprintf("%d", nodeStateCreateSeq),
+				"test.sriov.clastix.io/create-seq":        fmt.Sprintf("%d", nodeStateCreateSeq),
 			},
 		},
 	}

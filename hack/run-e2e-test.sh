@@ -17,4 +17,4 @@ echo ${SRIOV_NETWORK_OPERATOR_IMAGE}
 echo ${SRIOV_NETWORK_WEBHOOK_IMAGE}
 echo ${METRICS_EXPORTER_IMAGE}
 envsubst < deploy/operator.yaml  > deploy/operator-init.yaml
-go test ./test/e2e/... -root=$(pwd) -kubeconfig=$KUBECONFIG -globalMan deploy/crds/sriovnetwork.openshift.io_sriovnetworks_crd.yaml -namespacedMan deploy/operator-init.yaml -v -singleNamespace true
+go test ./test/e2e/... -root=$(pwd) -kubeconfig=$KUBECONFIG -globalMan deploy/crds/sriovnetwork.clastix.io_sriovnetworks_crd.yaml -namespacedMan deploy/operator-init.yaml -v -singleNamespace true

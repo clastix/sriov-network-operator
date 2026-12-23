@@ -41,7 +41,7 @@ For additional information and methods for installing Helm, refer to the officia
 #### Deploy from OCI repo
 
 ```
-$ helm install -n sriov-network-operator --create-namespace --version 1.5.0 --set sriovOperatorConfig.deploy=true sriov-network-operator oci://ghcr.io/k8snetworkplumbingwg/sriov-network-operator-chart
+$ helm install -n sriov-network-operator --create-namespace --version 1.5.0 --set sriovOperatorConfig.deploy=true sriov-network-operator oci://ghcr.io/clastix/charts/sriov-network-operator-chart
 ```
 
 #### Deploy from project sources
@@ -82,9 +82,8 @@ We have introduced the following Chart parameters.
 | `operator.affinity` | object | `{"nodeAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"weight":1,"preference":{"matchExpressions":[{"key":"node-role.kubernetes.io/master","operator":"In","values":[""]}]}},{"weight":1,"preference":{"matchExpressions":[{"key":"node-role.kubernetes.io/control-plane","operator":"In","values":[""]}]}}]}}` | Operator's afffinity configuration |
 | `operator.nameOverride` | string | `` | Operator's resource name override |
 | `operator.fullnameOverride` | string | `` | Operator's resource full name override |
-| `operator.resourcePrefix` | string | `openshift.io` | Device plugin resource prefix |
+| `operator.resourcePrefix` | string | `clastix.io` | Device plugin resource prefix |
 | `operator.cniBinPath` | string | `/opt/cni/bin` | Path for CNI binary |
-| `operator.clustertype` | string | `kubernetes` | Cluster environment type |
 | `operator.metricsExporter.port` | string | `9110` | Port where the Network Metrics Exporter listen |
 | `operator.metricsExporter.certificates.secretName` | string | `metrics-exporter-cert` | Secret name to serve metrics via TLS. The secret must have the same fields as `operator.admissionControllers.certificates.secretNames` |
 | `operator.metricsExporter.seLinuxType` | string | `""` | Optional SELinux type for the metrics-exporter container. Leave empty to use the runtime default; use a type permitted by the node's SELinux policy to access the exporter's host files. |

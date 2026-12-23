@@ -35,9 +35,9 @@ type OVSNetworkReconciler struct {
 	genericReconciler *genericNetworkReconciler
 }
 
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=ovsnetworks,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=ovsnetworks/status,verbs=get;update;patch
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=ovsnetworks/finalizers,verbs=update
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=ovsnetworks,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=ovsnetworks/status,verbs=get;update;patch
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=ovsnetworks/finalizers,verbs=update
 
 // Reconcile loop for OVSNetwork CRs
 func (r *OVSNetworkReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {

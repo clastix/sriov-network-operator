@@ -116,7 +116,7 @@ When the feature gate is enabled:
 2. The init container runs the command `sriov-network-config-daemon wait-for-config`
 
 3. On startup, the init container:
-   - Sets a `sriovnetwork.openshift.io/device-plugin-wait-config` annotation on
+   - Sets a `sriovnetwork.clastix.io/device-plugin-wait-config` annotation on
      its own pod
    - Starts watching for changes to this annotation
 
@@ -181,7 +181,7 @@ This feature uses the existing `FeatureGates` field in `SriovOperatorConfig`.
 The feature is enabled by default. To disable the feature:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -227,7 +227,7 @@ initContainers:
 
 #### Annotation Used
 
-`sriovnetwork.openshift.io/device-plugin-wait-config` - Set by the init container
+`sriovnetwork.clastix.io/device-plugin-wait-config` - Set by the init container
 to signal it is waiting for configuration. Removed by sriov-config-daemon when
 configuration is complete.
 

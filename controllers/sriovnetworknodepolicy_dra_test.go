@@ -475,7 +475,7 @@ var _ = It("builds extended resource names with the configured prefix", func() {
 		expected     string
 	}{
 		{"empty prefix returns resourceName as-is", "", "intel_nic", "intel_nic"},
-		{"with prefix", "openshift.io", "intel_nic", "openshift.io/intel_nic"},
+		{"with prefix", "clastix.io", "intel_nic", "clastix.io/intel_nic"},
 		{"empty prefix empty name", "", "", ""},
 		{"prefix with empty name", "p", "", "p/"},
 	}
@@ -508,16 +508,16 @@ var _ = It("builds device selectors with escaped resource names", func() {
 
 var _ = It("matches only devices with the expected driver and resource name", func() {
 	defer func(prev string) { vars.ResourcePrefix = prev }(vars.ResourcePrefix)
-	vars.ResourcePrefix = "openshift.io"
+	vars.ResourcePrefix = "clastix.io"
 	compiled := dracel.GetCompiler(dracel.Features{}).CompileCELExpression(buildDeviceClassCEL("intel_nic"), dracel.Options{})
 	Expect(compiled.Error).NotTo(HaveOccurred())
 	for _, tc := range []struct {
 		name, driver, attribute, value string
 		want                           bool
 	}{
-		{"matching resource", consts.DRADriverBaseDeviceClassName, consts.DRAResourceNameAttributeKey, "openshift.io/intel_nic", true},
-		{"different resource", consts.DRADriverBaseDeviceClassName, consts.DRAResourceNameAttributeKey, "openshift.io/other", false},
-		{"different driver", "other.example.com", consts.DRAResourceNameAttributeKey, "openshift.io/intel_nic", false},
+		{"matching resource", consts.DRADriverBaseDeviceClassName, consts.DRAResourceNameAttributeKey, "clastix.io/intel_nic", true},
+		{"different resource", consts.DRADriverBaseDeviceClassName, consts.DRAResourceNameAttributeKey, "clastix.io/other", false},
+		{"different driver", "other.example.com", consts.DRAResourceNameAttributeKey, "clastix.io/intel_nic", false},
 		{"missing attribute namespace", consts.DRADriverBaseDeviceClassName, "", "", false},
 		{"missing resourceName", consts.DRADriverBaseDeviceClassName, "k8s.cni.cncf.io/other", "value", false},
 	} {
@@ -539,7 +539,7 @@ var _ = It("builds labeled device attributes for the extended resource", func() 
 	defer func(prev string) { vars.Namespace = prev }(vars.Namespace)
 	defer func(prev string) { vars.ResourcePrefix = prev }(vars.ResourcePrefix)
 	vars.Namespace = "sriov-network-operator"
-	vars.ResourcePrefix = "openshift.io"
+	vars.ResourcePrefix = "clastix.io"
 
 	cr := buildDeviceAttributesCR("intel-nic-attrs", "intel_nic")
 
@@ -549,9 +549,9 @@ var _ = It("builds labeled device attributes for the extended resource", func() 
 	Expect(cr.Labels[consts.DRAResourcePoolLabel]).To(Equal("intel-nic"), "unexpected labels: %v", cr.Labels)
 	key := resourceapi.QualifiedName(consts.DRAResourceNameAttributeKey)
 	attr, ok := cr.Spec.Attributes[key]
-	Expect(ok).To(BeTrue(), "expected attribute with extended resource name openshift.io/intel_nic, got %v", cr.Spec.Attributes)
-	Expect(attr.StringValue).NotTo(BeNil(), "expected attribute with extended resource name openshift.io/intel_nic, got %v", cr.Spec.Attributes)
-	Expect(*attr.StringValue).To(Equal("openshift.io/intel_nic"), "expected attribute with extended resource name openshift.io/intel_nic, got %v", cr.Spec.Attributes)
+	Expect(ok).To(BeTrue(), "expected attribute with extended resource name clastix.io/intel_nic, got %v", cr.Spec.Attributes)
+	Expect(attr.StringValue).NotTo(BeNil(), "expected attribute with extended resource name clastix.io/intel_nic, got %v", cr.Spec.Attributes)
+	Expect(*attr.StringValue).To(Equal("clastix.io/intel_nic"), "expected attribute with extended resource name clastix.io/intel_nic, got %v", cr.Spec.Attributes)
 })
 
 var _ = It("renders policy filters from NIC selectors", func() {
@@ -1018,8 +1018,8 @@ var _ = It("recognizes an unavailable DeviceClass API", func() {
 var _ = It("builds an owned device class with an extended resource name", func() {
 	deviceClassName := "intel-nic"
 	resourceName := "intel_nic"
-	extendedResourceName := "openshift.io/intel_nic"
-	celExpr := `device.driver == "sriovnetwork.k8snetworkplumbingwg.io" && device.attributes["k8s.cni.cncf.io"].resourceName == "openshift.io/intel_nic"`
+	extendedResourceName := "clastix.io/intel_nic"
+	celExpr := `device.driver == "sriovnetwork.k8snetworkplumbingwg.io" && device.attributes["k8s.cni.cncf.io"].resourceName == "clastix.io/intel_nic"`
 
 	obj, err := buildExtendedResourceDeviceClass(deviceClassName, resourceName, extendedResourceName, celExpr, "")
 	Expect(err).NotTo(HaveOccurred())
@@ -1040,7 +1040,7 @@ var _ = It("updates device classes when extended resource support changes", func
 	Expect(resourceapi.AddToScheme(scheme)).To(Succeed())
 
 	desired, err := buildExtendedResourceDeviceClass(
-		"intel-nic", "intel_nic", "openshift.io/intel_nic", buildDeviceClassCEL("intel_nic"), "")
+		"intel-nic", "intel_nic", "clastix.io/intel_nic", buildDeviceClassCEL("intel_nic"), "")
 	Expect(err).NotTo(HaveOccurred())
 	existing := desired.DeepCopy()
 	existing.Spec.ExtendedResourceName = nil
@@ -1074,7 +1074,7 @@ var _ = It("updates device classes when extended resource support changes", func
 	got := &resourceapi.DeviceClass{}
 	Expect(cl.Get(ctx, k8sclient.ObjectKeyFromObject(desired), got)).To(Succeed())
 	Expect(got.Spec.ExtendedResourceName).NotTo(BeNil(), "extendedResourceName = %v, want supported value", got.Spec.ExtendedResourceName)
-	Expect(*got.Spec.ExtendedResourceName).To(Equal("openshift.io/intel_nic"), "extendedResourceName = %v, want supported value", got.Spec.ExtendedResourceName)
+	Expect(*got.Spec.ExtendedResourceName).To(Equal("clastix.io/intel_nic"), "extendedResourceName = %v, want supported value", got.Spec.ExtendedResourceName)
 })
 
 var _ = It("rejects conflicting device types before DRA publication", func() {
@@ -1108,7 +1108,7 @@ var _ = It("rejects conflicting device types before DRA publication", func() {
 var _ = It("synchronizes VFIO configuration and repairs drift", func() {
 	ctx := context.Background()
 	previousPrefix := vars.ResourcePrefix
-	vars.ResourcePrefix = "openshift.io"
+	vars.ResourcePrefix = "clastix.io"
 	DeferCleanup(func() { vars.ResourcePrefix = previousPrefix })
 	scheme := runtime.NewScheme()
 	Expect(resourceapi.AddToScheme(scheme)).To(Succeed())
@@ -1124,7 +1124,7 @@ var _ = It("synchronizes VFIO configuration and repairs drift", func() {
 		got := &resourceapi.DeviceClass{}
 		Expect(r.Get(ctx, k8sclient.ObjectKey{Name: "dpdk-vfio"}, got)).To(Succeed())
 		Expect(got.Spec.ExtendedResourceName).NotTo(BeNil(), "unexpected extended resource name: %v", got.Spec.ExtendedResourceName)
-		Expect(*got.Spec.ExtendedResourceName).To(Equal("openshift.io/dpdk_vfio"), "unexpected extended resource name: %v", got.Spec.ExtendedResourceName)
+		Expect(*got.Spec.ExtendedResourceName).To(Equal("clastix.io/dpdk_vfio"), "unexpected extended resource name: %v", got.Spec.ExtendedResourceName)
 		version := got.ResourceVersion
 		Expect(r.syncExtendedResourceDeviceClasses(ctx, nil, pl)).To(Succeed())
 		Expect(r.Get(ctx, k8sclient.ObjectKeyFromObject(got), got)).To(Succeed())
@@ -1167,7 +1167,7 @@ var _ = It("preserves a foreign device class on a name conflict", func() {
 	nsSaved := vars.Namespace
 	prefixSaved := vars.ResourcePrefix
 	vars.Namespace = testNamespace
-	vars.ResourcePrefix = "openshift.io"
+	vars.ResourcePrefix = "clastix.io"
 	defer func() {
 		vars.Namespace = nsSaved
 		vars.ResourcePrefix = prefixSaved
@@ -1226,7 +1226,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 			nsSaved = vars.Namespace
 			prefixSaved = vars.ResourcePrefix
 			vars.Namespace = testNamespace
-			vars.ResourcePrefix = "openshift.io"
+			vars.ResourcePrefix = "clastix.io"
 			DeferCleanup(func() {
 				vars.Namespace = nsSaved
 				vars.ResourcePrefix = prefixSaved
@@ -1470,7 +1470,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 		})
 
 		It("syncExtendedResourceDeviceClasses adopts CR when operator managed label was removed", func() {
-			obj, err := buildExtendedResourceDeviceClass("intel-nic", "intel_nic", "openshift.io/intel_nic", buildDeviceClassCEL("intel_nic"), "")
+			obj, err := buildExtendedResourceDeviceClass("intel-nic", "intel_nic", "clastix.io/intel_nic", buildDeviceClassCEL("intel_nic"), "")
 			Expect(err).NotTo(HaveOccurred())
 			obj.Labels = map[string]string{consts.DRADeviceClassResourceNameLabel: "intel_nic"}
 			beforeEachDRA(obj)
@@ -1505,7 +1505,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 			key := resourceapi.QualifiedName(consts.DRAResourceNameAttributeKey)
 			Expect(attr.Spec.Attributes).To(HaveKey(key))
 			Expect(attr.Spec.Attributes[key].StringValue).NotTo(BeNil())
-			Expect(*attr.Spec.Attributes[key].StringValue).To(Equal("openshift.io/intel_nic"))
+			Expect(*attr.Spec.Attributes[key].StringValue).To(Equal("clastix.io/intel_nic"))
 		})
 
 		It("syncDeviceAttributes rejects colliding normalized names before writing", func() {
@@ -1636,7 +1636,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 			Expect(nodeState.SetPolicyRevisions(map[string]sriovnetworkv1.SourceRevision{
 				newPolicy.Name: {UID: newPolicy.UID, Generation: newPolicy.Generation - 1},
 			})).To(Succeed())
-			oldClass, err := buildExtendedResourceDeviceClass("old-nic", "old_nic", "openshift.io/old_nic", buildDeviceClassCEL("old_nic"), "")
+			oldClass, err := buildExtendedResourceDeviceClass("old-nic", "old_nic", "clastix.io/old_nic", buildDeviceClassCEL("old_nic"), "")
 			Expect(err).NotTo(HaveOccurred())
 			beforeEachDRA(node, nodeState, oldAttrs, oldPolicy, oldClass)
 
@@ -1683,7 +1683,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 			Expect(r.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "new-nic-attrs"}, newAttrs)).To(Succeed())
 			attrKey := resourceapi.QualifiedName(consts.DRAResourceNameAttributeKey)
 			Expect(newAttrs.Spec.Attributes[attrKey].StringValue).NotTo(BeNil())
-			Expect(*newAttrs.Spec.Attributes[attrKey].StringValue).To(Equal("openshift.io/new_nic"))
+			Expect(*newAttrs.Spec.Attributes[attrKey].StringValue).To(Equal("clastix.io/new_nic"))
 			Expect(r.Get(ctx, k8sclient.ObjectKeyFromObject(oldAttrs), &sriovdrav1alpha1.DeviceAttributes{})).To(MatchError(errors.IsNotFound, "retired pool's attributes should be pruned"))
 			Expect(r.Get(ctx, k8sclient.ObjectKey{Name: "new-nic"}, &resourceapi.DeviceClass{})).To(Succeed())
 			Expect(r.Get(ctx, k8sclient.ObjectKey{Name: "old-nic"}, &resourceapi.DeviceClass{})).To(MatchError(errors.IsNotFound, "retired pool's device class should be pruned"))
@@ -1691,7 +1691,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 
 		It("retains DeviceClasses selected by controller-owned policies with a missing label until they switch pools", func() {
 			oldClass, err := buildExtendedResourceDeviceClass(
-				"old-nic", "old_nic", "openshift.io/old_nic", buildDeviceClassCEL("old_nic"), "")
+				"old-nic", "old_nic", "clastix.io/old_nic", buildDeviceClassCEL("old_nic"), "")
 			Expect(err).NotTo(HaveOccurred())
 			beforeEachDRA(oldClass)
 			oldPolicy := &sriovdrav1alpha1.SriovResourcePolicy{
@@ -1888,7 +1888,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 			Expect(dcList.Items).To(HaveLen(1))
 			Expect(dcList.Items[0].Name).To(Equal("intel-nic"))
 			Expect(dcList.Items[0].Spec.ExtendedResourceName).NotTo(BeNil())
-			Expect(*dcList.Items[0].Spec.ExtendedResourceName).To(Equal("openshift.io/intel_nic"))
+			Expect(*dcList.Items[0].Spec.ExtendedResourceName).To(Equal("clastix.io/intel_nic"))
 		})
 
 		It("cleanupExtendedResourceDeviceClasses deletes operator-created DeviceClasses", func() {
@@ -1995,7 +1995,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 			nsSaved = vars.Namespace
 			prefixSaved = vars.ResourcePrefix
 			vars.Namespace = testNamespace
-			vars.ResourcePrefix = "openshift.io"
+			vars.ResourcePrefix = "clastix.io"
 			DeferCleanup(func() {
 				vars.Namespace = nsSaved
 				vars.ResourcePrefix = prefixSaved
@@ -2025,7 +2025,7 @@ var _ = Describe("SriovNetworkNodePolicyReconciler DRA", Ordered, func() {
 			nsSaved = vars.Namespace
 			prefixSaved = vars.ResourcePrefix
 			vars.Namespace = testNamespace
-			vars.ResourcePrefix = "openshift.io"
+			vars.ResourcePrefix = "clastix.io"
 			DeferCleanup(func() {
 				vars.Namespace = nsSaved
 				vars.ResourcePrefix = prefixSaved
@@ -2115,7 +2115,7 @@ var _ = It("cleans DRA objects using the config without changing shared feature 
 	nsSaved := vars.Namespace
 	prefixSaved := vars.ResourcePrefix
 	vars.Namespace = testNamespace
-	vars.ResourcePrefix = "openshift.io"
+	vars.ResourcePrefix = "clastix.io"
 	defer func() {
 		vars.Namespace = nsSaved
 		vars.ResourcePrefix = prefixSaved
@@ -2179,7 +2179,7 @@ var _ = It("cleans DRA objects using the config without changing shared feature 
 
 var _ = It("uses one config snapshot throughout policy reconciliation", func() {
 	oldNamespace, oldPrefix := vars.Namespace, vars.ResourcePrefix
-	vars.Namespace, vars.ResourcePrefix = testNamespace, "openshift.io"
+	vars.Namespace, vars.ResourcePrefix = testNamespace, "clastix.io"
 	DeferCleanup(func() { vars.Namespace, vars.ResourcePrefix = oldNamespace, oldPrefix })
 	previousGate := vars.FeatureGate
 	DeferCleanup(func() { vars.FeatureGate = previousGate })
@@ -2263,7 +2263,7 @@ var _ = It("uses one config snapshot throughout policy reconciliation", func() {
 
 var _ = It("reconciles policies from the feature gate without waiting for provider deployment", func() {
 	oldNamespace, oldPrefix := vars.Namespace, vars.ResourcePrefix
-	vars.Namespace, vars.ResourcePrefix = testNamespace, "openshift.io"
+	vars.Namespace, vars.ResourcePrefix = testNamespace, "clastix.io"
 	DeferCleanup(func() { vars.Namespace, vars.ResourcePrefix = oldNamespace, oldPrefix })
 
 	ctx := context.Background()

@@ -4,15 +4,13 @@ kind: MutatingWebhookConfiguration
 metadata:
   name: {{.SRIOVMutatingWebhookName}}
   annotations:
-    {{- if eq .ClusterType "openshift" }}
-    service.beta.openshift.io/inject-cabundle: "true"
-    {{- else if and (.CertManagerEnabled) (eq .ClusterType "kubernetes") }}
+    {{- if .CertManagerEnabled }}
     # Limitation: Certificate must be named as the secret it produces to avoid overcomplicating the logic with
     # more variables.
     cert-manager.io/inject-ca-from: {{.Namespace}}/{{.OperatorWebhookSecretName}}
     {{- end }}
 webhooks:
-  - name: operator-webhook.sriovnetwork.openshift.io
+  - name: operator-webhook.sriovnetwork.clastix.io
     sideEffects: None
     admissionReviewVersions: ["v1", "v1beta1"]
     failurePolicy: Fail
@@ -21,12 +19,12 @@ webhooks:
         name: operator-webhook-service
         namespace: {{.Namespace}}
         path: "/mutating-custom-resource"
-      {{- if and (not .CertManagerEnabled) (eq .ClusterType "kubernetes") }}
+      {{- if not .CertManagerEnabled }}
       caBundle: "{{.OperatorWebhookCA}}"
       {{- end }}
     rules:
       - operations: [ "CREATE", "UPDATE" ]
-        apiGroups: ["sriovnetwork.openshift.io"]
+        apiGroups: ["sriovnetwork.clastix.io"]
         apiVersions: ["v1"]
         resources: ["sriovnetworknodepolicies"]
 
@@ -36,15 +34,13 @@ kind: ValidatingWebhookConfiguration
 metadata:
   name: {{.SRIOVMutatingWebhookName}}
   annotations:
-    {{- if eq .ClusterType "openshift" }}
-    service.beta.openshift.io/inject-cabundle: "true"
-    {{- else if and (.CertManagerEnabled) (eq .ClusterType "kubernetes") }}
+    {{- if .CertManagerEnabled }}
     # Limitation: Certificate must be named as the secret it produces to avoid overcomplicating the logic with
     # more variables.
     cert-manager.io/inject-ca-from: {{.Namespace}}/{{.OperatorWebhookSecretName}}
     {{- end }}
 webhooks:
-  - name: operator-webhook.sriovnetwork.openshift.io
+  - name: operator-webhook.sriovnetwork.clastix.io
     sideEffects: None
     admissionReviewVersions: ["v1", "v1beta1"]
     failurePolicy: Fail
@@ -53,31 +49,31 @@ webhooks:
         name: operator-webhook-service
         namespace: {{.Namespace}}
         path: "/validating-custom-resource"
-      {{- if and (not .CertManagerEnabled) (eq .ClusterType "kubernetes") }}
+      {{- if not .CertManagerEnabled }}
       caBundle: "{{.OperatorWebhookCA}}"
       {{- end }}
     rules:
       - operations: [ "CREATE", "UPDATE", "DELETE" ]
-        apiGroups: ["sriovnetwork.openshift.io"]
+        apiGroups: ["sriovnetwork.clastix.io"]
         apiVersions: ["v1"]
         resources: ["sriovnetworknodepolicies"]
       - operations: [ "CREATE", "UPDATE", "DELETE" ]
-        apiGroups: [ "sriovnetwork.openshift.io" ]
+        apiGroups: [ "sriovnetwork.clastix.io" ]
         apiVersions: [ "v1" ]
         resources: [ "sriovoperatorconfigs" ]
       - operations: [ "CREATE", "UPDATE", "DELETE" ]
-        apiGroups: [ "sriovnetwork.openshift.io" ]
+        apiGroups: [ "sriovnetwork.clastix.io" ]
         apiVersions: [ "v1" ]
         resources: [ "sriovnetworkpoolconfigs" ]
       - operations: [ "CREATE", "UPDATE", ]
-        apiGroups: [ "sriovnetwork.openshift.io" ]
+        apiGroups: [ "sriovnetwork.clastix.io" ]
         apiVersions: [ "v1" ]
         resources: [ "sriovnetworks" ]
       - operations: [ "CREATE", "UPDATE", ]
-        apiGroups: [ "sriovnetwork.openshift.io" ]
+        apiGroups: [ "sriovnetwork.clastix.io" ]
         apiVersions: [ "v1" ]
         resources: [ "sriovibnetworks" ]
       - operations: [ "CREATE", "UPDATE", ]
-        apiGroups: [ "sriovnetwork.openshift.io" ]
+        apiGroups: [ "sriovnetwork.clastix.io" ]
         apiVersions: [ "v1" ]
         resources: [ "ovsnetworks" ]

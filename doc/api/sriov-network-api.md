@@ -9,7 +9,7 @@ The SriovNetwork CR contains the `resourceName` which is aligned with the `resou
 ### Basic SriovNetwork Example
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: example-network
@@ -55,7 +55,7 @@ You can add additional capabilities to SR-IOV devices by configuring optional me
 ### Meta-Plugins Example
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: example-network
@@ -94,7 +94,7 @@ For RDMA workloads, configure the SriovNetwork with the RDMA CNI plugin as a met
 ### RDMA Network Example
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: rdma-network
@@ -131,7 +131,7 @@ The OVSNetwork CR contains the `resourceName` which should reference Virtual Fun
 ### OVSNetwork Example
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: OVSNetwork
 metadata:
   name: example-network
@@ -184,9 +184,9 @@ spec:
     command: ["sleep", "3600"]
     resources:
       requests:
-        openshift.io/intelnics: "1"
+        clastix.io/intelnics: "1"
       limits:
-        openshift.io/intelnics: "1"
+        clastix.io/intelnics: "1"
 ```
 
 ### Multiple Networks

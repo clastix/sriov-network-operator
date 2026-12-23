@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-The SR-IOV Network Operator simplifies the deployment and management of SR-IOV networking in Kubernetes and OpenShift clusters.
+The SR-IOV Network Operator simplifies the deployment and management of SR-IOV networking in Kubernetes clusters.
 
 ## What is SR-IOV?
 
@@ -129,17 +129,11 @@ graph TB
 
 ### Prerequisites
 - SR-IOV-capable hardware (see [supported hardware](doc/supported-hardware.md))
-- Kubernetes 1.30+ or OpenShift 4.16+
+- Kubernetes 1.30+
 - Multus CNI installed
 - Node Feature Discovery (NFD) for automatic hardware detection (optional)
 
 ### Installation
-
-#### OpenShift
-```bash
-# Deploy with OpenShift defaults
-make deploy-setup
-```
 
 #### Kubernetes
 
@@ -148,7 +142,7 @@ make deploy-setup
 helm install -n sriov-network-operator --create-namespace \
   --set sriovOperatorConfig.deploy=true \
   sriov-network-operator \
-  oci://ghcr.io/k8snetworkplumbingwg/sriov-network-operator-chart
+  oci://ghcr.io/clastix/charts/sriov-network-operator-chart
 ```
 
 **For clusters with Pod Security Admission enabled:**
@@ -160,7 +154,7 @@ kubectl label ns sriov-network-operator pod-security.kubernetes.io/enforce=privi
 
 1. **Create a node policy** to configure hardware:
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: policy-1
@@ -177,7 +171,7 @@ spec:
 
 2. **Create a network** for workloads:
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: sriov-net
@@ -206,9 +200,9 @@ spec:
     command: ["sleep", "3600"]
     resources:
       requests:
-        openshift.io/intelnics: "1"
+        clastix.io/intelnics: "1"
       limits:
-        openshift.io/intelnics: "1"
+        clastix.io/intelnics: "1"
 ```
 
 ## Documentation

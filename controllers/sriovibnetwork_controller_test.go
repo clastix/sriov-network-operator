@@ -98,7 +98,7 @@ var _ = Describe("SriovIBNetwork Controller", Ordered, func() {
 				Expect(err).NotTo(HaveOccurred())
 				anno := netAttDef.GetAnnotations()
 
-				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + cr.Spec.ResourceName))
+				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + cr.Spec.ResourceName))
 				Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 
 				By("Delete the SriovIBNetwork Custom Resource")
@@ -172,7 +172,7 @@ var _ = Describe("SriovIBNetwork Controller", Ordered, func() {
 				Expect(err).NotTo(HaveOccurred())
 				anno := netAttDef.GetAnnotations()
 
-				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + new.Spec.ResourceName))
+				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + new.Spec.ResourceName))
 				Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 			},
 			Entry("with ipam updated", sriovnets["ib-test-4"], newsriovnets["ib-new-0"]),
@@ -184,7 +184,7 @@ var _ = Describe("SriovIBNetwork Controller", Ordered, func() {
 			cr := sriovnetworkv1.SriovIBNetwork{
 				TypeMeta: metav1.TypeMeta{
 					Kind:       "SriovNetwork",
-					APIVersion: "sriovnetwork.openshift.io/v1",
+					APIVersion: "sriovnetwork.clastix.io/v1",
 				},
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-5",
@@ -215,7 +215,7 @@ var _ = Describe("SriovIBNetwork Controller", Ordered, func() {
 			err = util.WaitForNamespacedObject(netAttDef, k8sClient, ns, cr.GetName(), util.RetryInterval, util.Timeout)
 			Expect(err).NotTo(HaveOccurred())
 			anno := netAttDef.GetAnnotations()
-			Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + cr.Spec.ResourceName))
+			Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + cr.Spec.ResourceName))
 			Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 
 			found := &sriovnetworkv1.SriovIBNetwork{}
@@ -274,7 +274,7 @@ var _ = Describe("SriovIBNetwork Controller", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			anno := netAttDef.GetAnnotations()
-			Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + cr.Spec.ResourceName))
+			Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + cr.Spec.ResourceName))
 			Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 		})
 	})

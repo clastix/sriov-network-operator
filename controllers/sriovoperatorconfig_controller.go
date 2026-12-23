@@ -31,7 +31,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	kscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	ctrl_builder "sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -41,30 +40,22 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	"github.com/go-logr/logr"
-	configv1 "github.com/openshift/api/config/v1"
-	machinev1 "github.com/openshift/api/machineconfiguration/v1"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 
 	sriovnetworkv1 "github.com/k8snetworkplumbingwg/sriov-network-operator/api/v1"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/apply"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	snolog "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/log"
-	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/render"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/status"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/utils"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
 )
 
-var errSystemdModeOnHypershift = errors.New("systemd mode is not supported on hypershift")
-
 // SriovOperatorConfigReconciler reconciles a SriovOperatorConfig object
 type SriovOperatorConfigReconciler struct {
 	client.Client
-	Scheme            *runtime.Scheme
-	Orchestrator      orchestrator.Interface
-	StatusPatcher     status.Interface
-	UncachedAPIReader client.Reader
+	Scheme        *runtime.Scheme
+	StatusPatcher status.Interface
 	// Test-only hooks let direct reconciler tests inject manifest operations
 	// without mutating shared package-level helpers.
 	renderManifestFn renderManifestFunc
@@ -105,10 +96,9 @@ func (r *SriovOperatorConfigReconciler) deleteManifest(ctx context.Context, c cl
 // getTLSTemplateData retrieves TLS configuration data for manifest rendering.
 // It first reads the TLS_CIPHER_SUITES and TLS_MIN_VERSION environment variables
 // and validates them (converting cipher names to IANA format, filtering insecure ciphers,
-// and enforcing TLS 1.2 minimum). Then it calls GetTLSConfig on the orchestrator.
-// If the orchestrator returns a non-nil TLS configuration, it overrides the values from the environment variables.
+// and enforcing TLS 1.2 minimum).
 // Empty strings are returned when no configuration is set, which means components use their defaults.
-func (r *SriovOperatorConfigReconciler) getTLSTemplateData(ctx context.Context) (map[string]string, error) {
+func (r *SriovOperatorConfigReconciler) getTLSTemplateData() (map[string]string, error) {
 	logger := log.Log.WithName("getTLSTemplateData")
 
 	result := map[string]string{
@@ -133,19 +123,6 @@ func (r *SriovOperatorConfigReconciler) getTLSTemplateData(ctx context.Context) 
 		}
 	}
 
-	tlsConfig, err := r.Orchestrator.GetTLSConfig(ctx)
-	if err != nil {
-		logger.Error(err, "Failed to get TLS config from orchestrator")
-		return nil, fmt.Errorf("failed to get TLS config from orchestrator: %w", err)
-	}
-
-	if tlsConfig != nil {
-		logger.V(2).Info("Orchestrator returned TLS config, overriding environment variables")
-		result["TLSCipherSuites"] = tlsConfig.CipherSuites
-		result["TLSMinVersion"] = tlsConfig.MinTLSVersion
-		result["TLSCurvePreferences"] = tlsConfig.CurvePreferences
-	}
-
 	if result["TLSCurvePreferences"] != "" {
 		numericIDs, err := utils.CurveNamesToIDs(result["TLSCurvePreferences"])
 		if err != nil {
@@ -161,10 +138,9 @@ func (r *SriovOperatorConfigReconciler) getTLSTemplateData(ctx context.Context) 
 	return result, nil
 }
 
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovoperatorconfigs,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovoperatorconfigs/status,verbs=get;update;patch
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovoperatorconfigs/finalizers,verbs=update
-//+kubebuilder:rbac:groups=config.openshift.io,resources=apiservers;infrastructures,verbs=get;list;watch
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovoperatorconfigs,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovoperatorconfigs/status,verbs=get;update;patch
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovoperatorconfigs/finalizers,verbs=update
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -244,19 +220,6 @@ func (r *SriovOperatorConfigReconciler) Reconcile(ctx context.Context, req ctrl.
 		return reconcile.Result{}, err
 	}
 
-	// For Openshift we need to create the systemd files using a machine config
-	if r.Orchestrator.ClusterType() == consts.ClusterTypeOpenshift {
-		// TODO: add support for hypershift as today there is no MCO on hypershift clusters
-		if defaultConfig.Spec.ConfigurationMode == sriovnetworkv1.SystemdConfigurationMode &&
-			r.Orchestrator.Flavor() == consts.ClusterFlavorHypershift {
-			return ctrl.Result{}, errSystemdModeOnHypershift
-		}
-
-		if err = r.syncOpenShiftSystemdService(ctx, defaultConfig); err != nil {
-			return reconcile.Result{}, err
-		}
-	}
-
 	logger.Info("Reconcile SriovOperatorConfig completed successfully")
 	return reconcile.Result{RequeueAfter: consts.ResyncPeriod}, nil
 }
@@ -271,11 +234,7 @@ func (r *SriovOperatorConfigReconciler) applyReadyCondition(ctx context.Context,
 	if reconcileErr != nil {
 		conditionStatus = metav1.ConditionFalse
 		message = reconcileErr.Error()
-		if errors.Is(reconcileErr, errSystemdModeOnHypershift) {
-			reason = sriovnetworkv1.ReasonUnsupportedConfiguration
-		} else {
-			reason = sriovnetworkv1.ReasonOperatorConfigSyncFailed
-		}
+		reason = sriovnetworkv1.ReasonOperatorConfigSyncFailed
 	}
 
 	err := r.StatusPatcher.ApplyCondition(ctx, config,
@@ -300,41 +259,11 @@ func defaultConfigPredicate() predicate.Predicate {
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *SriovOperatorConfigReconciler) SetupWithManager(mgr ctrl.Manager) error {
-	builder := ctrl.NewControllerManagedBy(mgr).
+	return ctrl.NewControllerManagedBy(mgr).
 		For(&sriovnetworkv1.SriovOperatorConfig{}, ctrl_builder.WithPredicates(defaultConfigPredicate())).
 		Owns(&appsv1.DaemonSet{}).
-		Owns(&corev1.ConfigMap{})
-
-	// Watch for APIServer changes on OpenShift to react to TLS profile changes.
-	// Only add the watch if the APIServer CRD is available in the cluster.
-	if r.Orchestrator.ClusterType() == consts.ClusterTypeOpenshift && r.isAPIServerCRDAvailable(mgr) {
-		log.Log.WithName("SetupWithManager").V(2).Info("Watching for OpenShift APIServer changes to react on TLS profile updates")
-		builder = builder.Watches(
-			&configv1.APIServer{},
-			handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, obj client.Object) []reconcile.Request {
-				return []reconcile.Request{{NamespacedName: types.NamespacedName{
-					Namespace: vars.Namespace,
-					Name:      consts.DefaultConfigName,
-				}}}
-			}),
-		)
-	}
-
-	return builder.Complete(r)
-}
-
-// isAPIServerCRDAvailable checks if the OpenShift APIServer CRD is available in the cluster.
-func (r *SriovOperatorConfigReconciler) isAPIServerCRDAvailable(mgr ctrl.Manager) bool {
-	log.Log.WithName("isAPIServerCRDAvailable").V(2).Info("Checking if OpenShift APIServer CRD is available")
-	gvk := configv1.SchemeGroupVersion.WithKind("APIServer")
-
-	_, err := mgr.GetRESTMapper().RESTMapping(gvk.GroupKind(), gvk.Version)
-	if err != nil {
-		log.Log.V(2).Info("APIServer CRD not available, skipping watch", "error", err.Error())
-		return false
-	}
-	log.Log.WithName("isAPIServerCRDAvailable").V(2).Info("OpenShift APIServer CRD is available")
-	return true
+		Owns(&corev1.ConfigMap{}).
+		Complete(r)
 }
 
 func (r *SriovOperatorConfigReconciler) syncConfigDaemonSet(ctx context.Context, dc *sriovnetworkv1.SriovOperatorConfig) error {
@@ -348,8 +277,6 @@ func (r *SriovOperatorConfigReconciler) syncConfigDaemonSet(ctx context.Context,
 	data.Data["SRIOVInfiniBandCNIImage"] = os.Getenv("SRIOV_INFINIBAND_CNI_IMAGE")
 	data.Data["OVSCNIImage"] = os.Getenv("OVS_CNI_IMAGE")
 	data.Data["RDMACNIImage"] = os.Getenv("RDMA_CNI_IMAGE")
-	data.Data["ReleaseVersion"] = os.Getenv("RELEASEVERSION")
-	data.Data["ClusterType"] = vars.ClusterType
 	data.Data["DevMode"] = os.Getenv("DEV_MODE")
 	data.Data["UseExternalDrainer"] = vars.UseExternalDrainer
 	data.Data["ImagePullSecrets"] = GetImagePullSecrets()
@@ -412,7 +339,7 @@ func (r *SriovOperatorConfigReconciler) syncResourceProvider(ctx context.Context
 func (r *SriovOperatorConfigReconciler) syncMetricsExporter(ctx context.Context, dc *sriovnetworkv1.SriovOperatorConfig) error {
 	logger := log.Log.WithName("syncMetricsExporter")
 	logger.V(1).Info("Start to sync metrics exporter")
-	tlsData, err := r.getTLSTemplateData(ctx)
+	tlsData, err := r.getTLSTemplateData()
 	if err != nil {
 		return err
 	}
@@ -425,8 +352,6 @@ func (r *SriovOperatorConfigReconciler) syncMetricsExporter(ctx context.Context,
 	data.Data["MetricsExporterPort"] = os.Getenv("METRICS_EXPORTER_PORT")
 	data.Data["MetricsExporterKubeRbacProxyImage"] = os.Getenv("METRICS_EXPORTER_KUBE_RBAC_PROXY_IMAGE")
 	data.Data["MetricsExporterSELinuxType"] = os.Getenv("METRICS_EXPORTER_SELINUX_TYPE")
-
-	data.Data["IsOpenshift"] = r.Orchestrator.ClusterType() == consts.ClusterTypeOpenshift
 
 	data.Data["IsPrometheusOperatorInstalled"] = strings.ToLower(os.Getenv("METRICS_EXPORTER_PROMETHEUS_OPERATOR_ENABLED")) == trueString
 	data.Data["PrometheusOperatorDeployRules"] = strings.ToLower(os.Getenv("METRICS_EXPORTER_PROMETHEUS_DEPLOY_RULES")) == trueString
@@ -472,7 +397,7 @@ func (r *SriovOperatorConfigReconciler) syncWebhookObjs(ctx context.Context, dc 
 	logger.V(1).Info("Start to sync webhook objects")
 
 	// Get TLS configuration data
-	tlsData, err := r.getTLSTemplateData(ctx)
+	tlsData, err := r.getTLSTemplateData()
 	if err != nil {
 		return err
 	}
@@ -484,8 +409,6 @@ func (r *SriovOperatorConfigReconciler) syncWebhookObjs(ctx context.Context, dc 
 		data.Data["SRIOVMutatingWebhookName"] = name
 		data.Data["NetworkResourcesInjectorImage"] = os.Getenv("NETWORK_RESOURCES_INJECTOR_IMAGE")
 		data.Data["SriovNetworkWebhookImage"] = os.Getenv("SRIOV_NETWORK_WEBHOOK_IMAGE")
-		data.Data["ReleaseVersion"] = os.Getenv("RELEASEVERSION")
-		data.Data["ClusterType"] = vars.ClusterType
 		data.Data["DevMode"] = os.Getenv("DEV_MODE")
 		data.Data["ImagePullSecrets"] = GetImagePullSecrets()
 		data.Data["CertManagerEnabled"] = strings.ToLower(os.Getenv("ADMISSION_CONTROLLERS_CERTIFICATES_CERT_MANAGER_ENABLED")) == trueString
@@ -505,12 +428,6 @@ func (r *SriovOperatorConfigReconciler) syncWebhookObjs(ctx context.Context, dc 
 			injectorWebhookPort = "6443"
 		}
 		data.Data["InjectorWebhookNetworkPolicyPort"] = injectorWebhookPort
-
-		data.Data["ExternalControlPlane"] = false
-		if r.Orchestrator.ClusterType() == consts.ClusterTypeOpenshift &&
-			r.Orchestrator.Flavor() == consts.ClusterFlavorHypershift {
-			data.Data["ExternalControlPlane"] = true
-		}
 
 		// check for ResourceInjectorMatchConditionFeatureGate feature gate
 		data.Data[consts.ResourceInjectorMatchConditionFeatureGate] = vars.FeatureGate.IsEnabled(consts.ResourceInjectorMatchConditionFeatureGate)
@@ -592,7 +509,7 @@ func (r *SriovOperatorConfigReconciler) deleteK8sResources(ctx context.Context, 
 
 func (r *SriovOperatorConfigReconciler) syncK8sResource(ctx context.Context, cr *sriovnetworkv1.SriovOperatorConfig, in *uns.Unstructured) error {
 	switch in.GetKind() {
-	case clusterRoleResourceName, clusterRoleBindingResourceName, mutatingWebhookConfigurationCRDName, validatingWebhookConfigurationCRDName, machineConfigCRDName:
+	case clusterRoleResourceName, clusterRoleBindingResourceName, mutatingWebhookConfigurationCRDName, validatingWebhookConfigurationCRDName:
 	default:
 		// set owner-reference only for namespaced objects
 		if err := controllerutil.SetControllerReference(cr, in, r.Scheme); err != nil {
@@ -603,46 +520,6 @@ func (r *SriovOperatorConfigReconciler) syncK8sResource(ctx context.Context, cr 
 		return fmt.Errorf("failed to apply object %v with err: %v", in, err)
 	}
 	return nil
-}
-
-// syncOpenShiftSystemdService creates the Machine Config to deploy the systemd service on openshift ONLY
-func (r *SriovOperatorConfigReconciler) syncOpenShiftSystemdService(ctx context.Context, cr *sriovnetworkv1.SriovOperatorConfig) error {
-	logger := log.Log.WithName("syncSystemdService")
-
-	if cr.Spec.ConfigurationMode != sriovnetworkv1.SystemdConfigurationMode {
-		obj := &machinev1.MachineConfig{}
-		// use uncached api reader to get machineconfig to reduce memory footprint
-		err := r.UncachedAPIReader.Get(ctx, types.NamespacedName{Name: consts.SystemdServiceOcpMachineConfigName}, obj)
-		if err != nil {
-			if apierrors.IsNotFound(err) {
-				return nil
-			}
-
-			logger.Error(err, "failed to get machine config for the sriov-systemd-service")
-			return err
-		}
-
-		logger.Info("Systemd service was deployed but the operator is now operating on daemonset mode, removing the machine config")
-		err = r.Delete(ctx, obj)
-		if err != nil {
-			logger.Error(err, "failed to remove the systemd service machine config")
-			return err
-		}
-
-		return nil
-	}
-
-	logger.Info("Start to sync config systemd machine config for openshift")
-	data := render.MakeRenderData()
-	data.Data["LogLevel"] = cr.Spec.LogLevel
-	objs, err := r.renderManifests(consts.SystemdServiceOcpPath, &data)
-	if err != nil {
-		logger.Error(err, "Fail to render config daemon manifests")
-		return err
-	}
-
-	// Sync machine config
-	return r.setLabelInsideObject(ctx, cr, objs)
 }
 
 func (r SriovOperatorConfigReconciler) syncOperatorConfigFinalizers(ctx context.Context, defaultConfig *sriovnetworkv1.SriovOperatorConfig, logger logr.Logger) error {
@@ -697,34 +574,6 @@ func (r *SriovOperatorConfigReconciler) handleSriovOperatorConfigDeletion(ctx co
 	}
 
 	return reconcile.Result{}, err
-}
-
-func (r SriovOperatorConfigReconciler) setLabelInsideObject(ctx context.Context, cr *sriovnetworkv1.SriovOperatorConfig, objs []*uns.Unstructured) error {
-	logger := log.Log.WithName("setLabelInsideObject")
-	for _, obj := range objs {
-		if obj.GetKind() == machineConfigCRDName && len(cr.Spec.ConfigDaemonNodeSelector) > 0 {
-			scheme := kscheme.Scheme
-			mc := &machinev1.ControllerConfig{}
-			err := scheme.Convert(obj, mc, nil)
-			if err != nil {
-				logger.Error(err, "Fail to convert to MachineConfig")
-				return err
-			}
-			mc.Labels = cr.Spec.ConfigDaemonNodeSelector
-			err = scheme.Convert(mc, obj, nil)
-			if err != nil {
-				logger.Error(err, "Fail to convert to Unstructured")
-				return err
-			}
-		}
-		err := r.syncK8sResource(ctx, cr, obj)
-		if err != nil {
-			logger.Error(err, "Couldn't sync SR-IOV daemons objects")
-			return err
-		}
-	}
-
-	return nil
 }
 
 func (r SriovOperatorConfigReconciler) deleteAllWebhooks(ctx context.Context) error {

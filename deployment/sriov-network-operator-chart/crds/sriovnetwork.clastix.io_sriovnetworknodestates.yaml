@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
-  name: sriovnetworknodestates.sriovnetwork.openshift.io
+  name: sriovnetworknodestates.sriovnetwork.clastix.io
 spec:
-  group: sriovnetwork.openshift.io
+  group: sriovnetwork.clastix.io
   names:
     kind: SriovNetworkNodeState
     listKind: SriovNetworkNodeStateList
@@ -27,10 +27,10 @@ spec:
     - jsonPath: .status.conditions[?(@.type=="Draining")].status
       name: Draining
       type: string
-    - jsonPath: .metadata.annotations.sriovnetwork\.openshift\.io/desired-state
+    - jsonPath: .metadata.annotations.sriovnetwork\.clastix\.io/desired-state
       name: Desired Sync State
       type: string
-    - jsonPath: .metadata.annotations.sriovnetwork\.openshift\.io/current-state
+    - jsonPath: .metadata.annotations.sriovnetwork\.clastix\.io/current-state
       name: Current Sync State
       type: string
     - jsonPath: .metadata.creationTimestamp

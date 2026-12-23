@@ -63,12 +63,12 @@ var _ = Describe("Store", func() {
 		}
 
 		testNodeStateData = []byte(`{
-  "apiVersion": "sriovnetwork.openshift.io/v1",
+  "apiVersion": "sriovnetwork.clastix.io/v1",
   "kind": "SriovNetworkNodeState",
   "metadata": {
     "annotations": {
-      "sriovnetwork.openshift.io/current-state": "Idle",
-      "sriovnetwork.openshift.io/desired-state": "Idle"
+      "sriovnetwork.clastix.io/current-state": "Idle",
+      "sriovnetwork.clastix.io/desired-state": "Idle"
     },
     "creationTimestamp": "2024-10-10T13:40:32Z",
     "generation": 1,
@@ -76,7 +76,7 @@ var _ = Describe("Store", func() {
     "namespace": "sriov-network-operator",
     "ownerReferences": [
       {
-        "apiVersion": "sriovnetwork.openshift.io/v1",
+        "apiVersion": "sriovnetwork.clastix.io/v1",
         "blockOwnerDeletion": true,
         "controller": true,
         "kind": "SriovOperatorConfig",

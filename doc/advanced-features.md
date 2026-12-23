@@ -17,7 +17,7 @@ Feature gates enable or disable specific operator features. They are configured 
 **Use Case**: Large clusters with many SR-IOV devices requiring faster deployment.
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -41,7 +41,7 @@ spec:
 **Requirements**: Kubernetes 1.30+
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -63,7 +63,7 @@ spec:
 **Default**: Disabled
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -88,7 +88,7 @@ spec:
 **Use Case**: Environments requiring automated bridge management for complex topologies.
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -107,7 +107,7 @@ spec:
 **Use Case**: Environments with Mellanox devices requiring firmware reset during maintenance.
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -128,7 +128,7 @@ spec:
 **Use Case**: Clusters that want to use the DRA API for SR-IOV device allocation (e.g. ResourceClaimTemplate in pods) or that rely on DRA for scheduling and lifecycle.
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -236,7 +236,7 @@ The SriovNetworkPoolConfig enables parallel node operations and advanced pool ma
 #### Basic Parallel Configuration
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: parallel-workers
@@ -251,7 +251,7 @@ spec:
 #### Percentage-Based Configuration
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: percentage-pool
@@ -267,7 +267,7 @@ spec:
 
 ```yaml
 # Production pool - conservative
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: production-pool
@@ -280,7 +280,7 @@ spec:
       sriov-enabled: "true"
 ---
 # Staging pool - more aggressive
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: staging-pool
@@ -310,7 +310,7 @@ Disable specific plugins when their operation is not needed or conflicts with ex
 **Mellanox Plugin**: Handles Mellanox-specific firmware configuration.
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -332,7 +332,7 @@ spec:
 Use `externallyManaged: true` when VFs are created outside the operator:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: external-vfs-policy
@@ -400,7 +400,7 @@ spec:
 Configure the resource injector webhook for enhanced functionality:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -421,7 +421,7 @@ spec:
 Control NetworkAttachmentDefinition generation:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: advanced-network
@@ -459,7 +459,7 @@ spec:
 Configure for NUMA topology awareness:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: numa-optimized
@@ -516,10 +516,10 @@ metadata:
   namespace: sriov-network-operator
   name: sriov-network-manager
 rules:
-- apiGroups: ["sriovnetwork.openshift.io"]
+- apiGroups: ["sriovnetwork.clastix.io"]
   resources: ["sriovnetworks"]
   verbs: ["get", "list", "create", "update", "patch"]
-- apiGroups: ["sriovnetwork.openshift.io"]
+- apiGroups: ["sriovnetwork.clastix.io"]
   resources: ["sriovnetworknodepolicies"]
   verbs: ["get", "list"]
 ---
@@ -543,7 +543,7 @@ roleRef:
 ### Operator Metrics Configuration
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default

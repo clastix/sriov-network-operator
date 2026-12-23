@@ -4,14 +4,14 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
-  name: ovsnetworks.sriovnetwork.openshift.io
+  name: sriovnetworks.sriovnetwork.clastix.io
 spec:
-  group: sriovnetwork.openshift.io
+  group: sriovnetwork.clastix.io
   names:
-    kind: OVSNetwork
-    listKind: OVSNetworkList
-    plural: ovsnetworks
-    singular: ovsnetwork
+    kind: SriovNetwork
+    listKind: SriovNetworkList
+    plural: sriovnetworks
+    singular: sriovnetwork
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
@@ -24,7 +24,7 @@ spec:
     name: v1
     schema:
       openAPIV3Schema:
-        description: OVSNetwork is the Schema for the ovsnetworks API
+        description: SriovNetwork is the Schema for the sriovnetworks API
         properties:
           apiVersion:
             description: |-
@@ -44,66 +44,97 @@ spec:
           metadata:
             type: object
           spec:
-            description: OVSNetworkSpec defines the desired state of OVSNetwork
+            description: SriovNetworkSpec defines the desired state of SriovNetwork
             properties:
-              bridge:
-                description: |-
-                  name of the OVS bridge, if not set OVS will automatically select bridge
-                  based on VF PCI address
-                type: string
               capabilities:
                 description: |-
                   Capabilities to be configured for this network.
                   Capabilities supported: (mac|ips), e.g. '{"mac": true}'
                 type: string
-              interfaceType:
-                description: The type of interface on ovs.
-                type: string
               ipam:
                 description: IPAM configuration to be used for this network.
                 type: string
-              metaPlugins:
-                description: MetaPluginsConfig configuration to be used in order to
-                  chain metaplugins
+              linkState:
+                description: VF link state (enable|disable|auto)
+                enum:
+                - auto
+                - enable
+                - disable
                 type: string
-              mtu:
-                description: Mtu for the OVS port
+              logFile:
+                description: |-
+                  LogFile sets the log file of the SRIOV CNI plugin logs. If unset (default), this will log to stderr and thus
+                  to multus and container runtime logs.
+                type: string
+              logLevel:
+                default: info
+                description: |-
+                  LogLevel sets the log level of the SRIOV CNI plugin - either of panic, error, warning, info, debug. Defaults
+                  to info if left blank.
+                enum:
+                - panic
+                - error
+                - warning
+                - info
+                - debug
+                - ""
+                type: string
+              maxTxRate:
+                description: Maximum tx rate, in Mbps, for the VF. Defaults to 0 (no
+                  rate limiting)
+                minimum: 0
+                type: integer
+              metaPlugins:
+                description: |-
+                  MetaPluginsConfig configuration to be used in order to chain metaplugins to the sriov interface returned
+                  by the operator.
+                type: string
+              minTxRate:
+                description: Minimum tx rate, in Mbps, for the VF. Defaults to 0 (no
+                  rate limiting). min_tx_rate should be <= max_tx_rate.
+                minimum: 0
                 type: integer
               networkNamespace:
                 description: Namespace of the NetworkAttachmentDefinition custom resource
                 type: string
               resourceName:
-                description: OVS Network device plugin endpoint resource name
+                description: SRIOV Network device plugin endpoint resource name
                 type: string
-              trunk:
-                description: Trunk configuration for the OVS port
-                items:
-                  description: TrunkConfig contains configuration for bridge trunk
-                  properties:
-                    id:
-                      maximum: 4095
-                      minimum: 0
-                      type: integer
-                    maxID:
-                      maximum: 4095
-                      minimum: 0
-                      type: integer
-                    minID:
-                      maximum: 4095
-                      minimum: 0
-                      type: integer
-                  type: object
-                type: array
+              spoofChk:
+                description: VF spoof check, (on|off)
+                enum:
+                - "on"
+                - "off"
+                type: string
+              trust:
+                description: VF trust mode (on|off)
+                enum:
+                - "on"
+                - "off"
+                type: string
               vlan:
-                description: Vlan to assign for the OVS port
-                maximum: 4095
+                description: VLAN ID to assign for the VF. Defaults to 0.
+                maximum: 4094
+                minimum: 0
+                type: integer
+              vlanProto:
+                description: VLAN proto to assign for the VF. Defaults to 802.1q.
+                enum:
+                - 802.1q
+                - 802.1Q
+                - 802.1ad
+                - 802.1AD
+                type: string
+              vlanQoS:
+                description: VLAN QoS ID to assign for the VF. Defaults to 0.
+                maximum: 7
                 minimum: 0
                 type: integer
             required:
             - resourceName
             type: object
           status:
-            description: OVSNetworkStatus defines the observed state of OVSNetwork
+            description: SriovNetworkStatus defines the observed state of SriovNetwork
             properties:
               conditions:
                 description: Conditions represent the latest available observations

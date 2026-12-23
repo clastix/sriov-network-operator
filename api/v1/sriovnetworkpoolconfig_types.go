@@ -30,11 +30,7 @@ type SriovNetworkPoolConfigSpec struct {
 
 type OvsHardwareOffloadConfig struct {
 	// Name is mandatory and must be unique.
-	// On Kubernetes:
-	// Name is the name of OvsHardwareOffloadConfig
-	// On OpenShift:
-	// Name is the name of MachineConfigPool to be enabled with OVS hardware offload
-	// TODO: Remove MachineConfig-related configuration from SriovNetworkPoolConfig in the future.
+	// It is the name of the OvsHardwareOffloadConfig.
 	Name string `json:"name,omitempty"`
 	// OVS config. It will be provided for ovs-vswitchd service as other_config option
 	// +kubebuilder:default:={hw-offload: "true"}
@@ -44,10 +40,10 @@ type OvsHardwareOffloadConfig struct {
 // SriovNetworkPoolConfigStatus defines the observed state of SriovNetworkPoolConfig
 type SriovNetworkPoolConfigStatus struct {
 	// MatchedNodeCount counts managed nodes targeted by a regular pool.
-	// Nil means unknown or not applicable to a hardware offload MachineConfig pool.
+	// Nil means unknown.
 	MatchedNodeCount *int32 `json:"matchedNodeCount,omitempty"`
 	// ReadyNodeCount counts matched nodes where a regular pool is effective.
-	// Nil means unknown or not applicable to a hardware offload MachineConfig pool.
+	// Nil means unknown.
 	ReadyNodeCount  *int32 `json:"readyNodeCount,omitempty"`
 	ConditionStatus `json:",inline"`
 }

@@ -83,7 +83,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				}
 
 				By(fmt.Sprintf("targeting NIC %s on workers %s and %s", nicName, testWorkers[0].Name, testWorkers[1].Name))
-				labelKey := "sriovnetwork.openshift.io/two-worker-test-" + string(uuid.NewUUID())
+				labelKey := "sriovnetwork.clastix.io/two-worker-test-" + string(uuid.NewUUID())
 				for _, worker := range testWorkers {
 					previousWorker := worker.DeepCopy()
 					worker.Labels[labelKey] = "true"
@@ -174,7 +174,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func() int64 {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), vfioNode, metav1.GetOptions{})
 						Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+						resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 						allocatable, _ := resNum.AsInt64()
 						return allocatable
 					}, 10*time.Minute, time.Second).Should(Equal(int64(5)))
@@ -219,7 +219,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func() int64 {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), vfioNode, metav1.GetOptions{})
 						Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+						resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 						allocatable, _ := resNum.AsInt64()
 						return allocatable
 					}, 2*time.Minute, time.Second).Should(Equal(int64(0)))
@@ -274,7 +274,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func() int64 {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), vfioNode, metav1.GetOptions{})
 						Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable["openshift.io/testresource"]
+						resNum := testedNode.Status.Allocatable["clastix.io/testresource"]
 						capacity, _ := resNum.AsInt64()
 						return capacity
 					}, 3*time.Minute, time.Second).Should(Equal(int64(3)))
@@ -329,17 +329,17 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func() map[string]int64 {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), vfioNode, metav1.GetOptions{})
 						Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable["openshift.io/testresource"]
+						resNum := testedNode.Status.Allocatable["clastix.io/testresource"]
 						capacity, _ := resNum.AsInt64()
 						res := make(map[string]int64)
-						res["openshift.io/testresource"] = capacity
-						resNum = testedNode.Status.Allocatable["openshift.io/testresource1"]
+						res["clastix.io/testresource"] = capacity
+						resNum = testedNode.Status.Allocatable["clastix.io/testresource1"]
 						capacity, _ = resNum.AsInt64()
-						res["openshift.io/testresource1"] = capacity
+						res["clastix.io/testresource1"] = capacity
 						return res
 					}, 15*time.Minute, time.Second).Should(Equal(map[string]int64{
-						"openshift.io/testresource":  int64(3),
-						"openshift.io/testresource1": int64(2),
+						"clastix.io/testresource":  int64(3),
+						"clastix.io/testresource1": int64(2),
 					}))
 				})
 
@@ -383,7 +383,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func() int64 {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 						Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable["openshift.io/testresource"]
+						resNum := testedNode.Status.Allocatable["clastix.io/testresource"]
 						capacity, _ := resNum.AsInt64()
 						return capacity
 					}, 3*time.Minute, time.Second).Should(Equal(int64(2)))
@@ -686,7 +686,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func(g Gomega) {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), testNode, metav1.GetOptions{})
 						g.Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+pdbDrainResourceName)]
+						resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+pdbDrainResourceName)]
 						allocatable, _ := resNum.AsInt64()
 						g.Expect(allocatable).To(Equal(int64(0)))
 					}, 5*time.Minute, time.Second).Should(Succeed())
@@ -832,7 +832,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 						Eventually(func() int64 {
 							testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 							Expect(err).ToNot(HaveOccurred())
-							resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+							resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 							allocatable, _ := resNum.AsInt64()
 							return allocatable
 						}, 10*time.Minute, time.Second).Should(Equal(int64(5)))
