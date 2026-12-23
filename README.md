@@ -130,7 +130,7 @@ graph TB
 ### Prerequisites
 - SR-IOV-capable hardware (see [supported hardware](doc/supported-hardware.md))
 - Kubernetes 1.30+
-- Multus CNI installed
+- Multus CNI installed, including the `NetworkAttachmentDefinition` CRD (`network-attachment-definitions.k8s.cni.cncf.io`): the chart does not install it
 - Node Feature Discovery (NFD) for automatic hardware detection (optional)
 
 ### Installation

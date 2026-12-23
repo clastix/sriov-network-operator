@@ -24,6 +24,7 @@ SR-IOV Network Operator features:
 
 - Kubernetes v1.17+
 - Helm v3
+- Multus CNI, including the `NetworkAttachmentDefinition` CRD (`network-attachment-definitions.k8s.cni.cncf.io`): the chart does not install it
 
 ### Install Helm
 

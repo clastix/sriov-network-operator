@@ -4,7 +4,7 @@
 
 1. A supported SRIOV hardware on the cluster nodes. Supported models can be found [here](supported-hardware.md).
 2. Kubernetes cluster running on bare metal nodes.
-3. Multus-cni is deployed as default CNI plugin, and there is a default CNI plugin (flannel, ovn-kubernetes etc.) available for Multus-cni.
+3. Multus-cni is deployed as default CNI plugin, and there is a default CNI plugin (flannel, ovn-kubernetes etc.) available for Multus-cni. The `NetworkAttachmentDefinition` CRD (`network-attachment-definitions.k8s.cni.cncf.io`) must exist before you install the operator: the chart does not install it.
 4. On RedHat Enterprise Linux and Ubuntu operating systems, the `rdma-core` package must be installed to support RDMA resource provisioning. On RedHat CoreOS the package installation is not required.
 
 ## Installation
