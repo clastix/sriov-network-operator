@@ -299,7 +299,7 @@ var _ = Describe("[sriov] NetworkPool", Ordered, func() {
 			testedNode := &corev1.Node{}
 			err = clients.Get(context.Background(), client.ObjectKey{Name: testNode}, testedNode)
 			Expect(err).ToNot(HaveOccurred())
-			resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+			resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 			allocatable, _ := resNum.AsInt64()
 			Expect(allocatable).ToNot(Equal(5))
 
@@ -333,11 +333,11 @@ var _ = Describe("[sriov] NetworkPool", Ordered, func() {
 				return pods.Items
 			}, 2*time.Minute, 2*time.Second).Should(ContainElement(HaveField("Status.Phase", corev1.PodRunning)), "expected a running sriov-device-plugin pod on node %s", testNode)
 
-			By("checking allocatable openshift.io/" + resourceName + " returns to the prior value after device-plugin restart")
+			By("checking allocatable clastix.io/" + resourceName + " returns to the prior value after device-plugin restart")
 			Eventually(func(g Gomega) int64 {
 				err = clients.Get(context.Background(), client.ObjectKey{Name: testNode}, testedNode)
 				g.Expect(err).ToNot(HaveOccurred())
-				resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+				resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 				newAllocatable, _ := resNum.AsInt64()
 				return newAllocatable
 			}, 2*time.Minute, 5*time.Second).Should(Equal(allocatable))
@@ -346,14 +346,14 @@ var _ = Describe("[sriov] NetworkPool", Ordered, func() {
 			strOut, _, err := pod.ExecCommand(clients, firstPod, "/bin/bash", "-c", "ip link show net1")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(strOut).To(ContainSubstring("net1"))
-			strOut, _, err = pod.ExecCommand(clients, firstPod, "/bin/bash", "-c", "ls /sys/bus/pci/devices/${PCIDEVICE_OPENSHIFT_IO_TESTRDMA}/infiniband/*/ports/*/hw_counters | wc -l")
+			strOut, _, err = pod.ExecCommand(clients, firstPod, "/bin/bash", "-c", "ls /sys/bus/pci/devices/${PCIDEVICE_CLASTIX_IO_TESTRDMA}/infiniband/*/ports/*/hw_counters | wc -l")
 			strOut = strings.TrimSpace(strOut)
 			Expect(err).ToNot(HaveOccurred())
 			num, err := strconv.Atoi(strOut)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(num).To(BeNumerically(">", 0))
 
-			strOut, _, err = pod.ExecCommand(clients, secondPod, "/bin/bash", "-c", "ls /sys/bus/pci/devices/${PCIDEVICE_OPENSHIFT_IO_TESTRDMA}/infiniband/ | wc -l")
+			strOut, _, err = pod.ExecCommand(clients, secondPod, "/bin/bash", "-c", "ls /sys/bus/pci/devices/${PCIDEVICE_CLASTIX_IO_TESTRDMA}/infiniband/ | wc -l")
 			Expect(err).ToNot(HaveOccurred())
 			strOut = strings.TrimSpace(strOut)
 			num, err = strconv.Atoi(strOut)
@@ -430,7 +430,7 @@ var _ = Describe("[sriov] NetworkPool", Ordered, func() {
 			strOut, _, err := pod.ExecCommand(clients, firstPod, "/bin/bash", "-c", "ip link show net1")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(strOut).To(ContainSubstring("net1"))
-			strOut, _, err = pod.ExecCommand(clients, firstPod, "/bin/bash", "-c", "ls /sys/bus/pci/devices/${PCIDEVICE_OPENSHIFT_IO_TESTRDMA}/infiniband/*/ports/* | grep hw_counters | wc -l")
+			strOut, _, err = pod.ExecCommand(clients, firstPod, "/bin/bash", "-c", "ls /sys/bus/pci/devices/${PCIDEVICE_CLASTIX_IO_TESTRDMA}/infiniband/*/ports/* | grep hw_counters | wc -l")
 			strOut = strings.TrimSpace(strOut)
 			Expect(err).ToNot(HaveOccurred())
 			num, err := strconv.Atoi(strOut)

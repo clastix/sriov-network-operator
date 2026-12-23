@@ -302,7 +302,7 @@ kind: ValidatingWebhookConfiguration
 metadata:
   name: webhook-1
   annotations:
-    service.beta.openshift.io/inject-cabundle: "true"
+    example.com/inject-ca: "true"
 webhooks:
   - name: webhook-name-1
     sideEffects: None
@@ -316,7 +316,7 @@ webhooks:
       caBundle: BASE64CABUNDLE
     rules:
       - operations: [ "CREATE", "UPDATE", "DELETE" ]
-        apiGroups: ["sriovnetwork.openshift.io"]
+        apiGroups: ["sriovnetwork.clastix.io"]
         apiVersions: ["v1"]`)
 
 	upd := UnstructuredFromYaml(t, `
@@ -325,7 +325,7 @@ kind: ValidatingWebhookConfiguration
 metadata:
   name: webhook-1
   annotations:
-    service.beta.openshift.io/inject-cabundle: "true"
+    example.com/inject-ca: "true"
 webhooks:
   - name: webhook-name-1
     sideEffects: None
@@ -338,7 +338,7 @@ webhooks:
         path: "/path"
     rules:
       - operations: [ "CREATE", "UPDATE", "DELETE" ]
-        apiGroups: ["sriovnetwork.openshift.io"]
+        apiGroups: ["sriovnetwork.clastix.io"]
         apiVersions: ["v1"]`)
 
 	err := MergeObjectForUpdate(cur, upd)

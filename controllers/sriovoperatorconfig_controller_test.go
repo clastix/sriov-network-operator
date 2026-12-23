@@ -13,7 +13,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/go-logr/logr"
-	"go.uber.org/mock/gomock"
 	admv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -35,7 +34,6 @@ import (
 	sriovnetworkv1 "github.com/k8snetworkplumbingwg/sriov-network-operator/api/v1"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/featuregate"
-	orchestratorMock "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator/mock"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/render"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/status"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
@@ -75,13 +73,10 @@ var _ = Describe("SriovOperatorConfig controller with a fake client", func() {
 		cl := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(config).WithObjects(config, policy).Build()
 		gate := &countingFeatureGate{FeatureGate: vars.FeatureGate}
 		vars.FeatureGate = gate
-		orch := orchestratorMock.NewMockInterface(gomock.NewController(GinkgoT()))
-		orch.EXPECT().ClusterType().Return(consts.ClusterTypeKubernetes).AnyTimes()
-		orch.EXPECT().GetTLSConfig(gomock.Any()).Return(nil, nil).AnyTimes()
 		renderErr := fmt.Errorf("render failed after feature gates were applied")
 		r := &SriovOperatorConfigReconciler{
 			Client: cl, Scheme: scheme,
-			Orchestrator: orch, StatusPatcher: &fakeStatusPatcher{},
+			StatusPatcher: &fakeStatusPatcher{},
 			renderManifestFn: func(string, *render.RenderData) ([]*unstructured.Unstructured, error) {
 				return nil, renderErr
 			},
@@ -245,12 +240,9 @@ var _ = Describe("SriovOperatorConfig controller with a fake client", func() {
 					return c.Delete(ctx, obj, opts...)
 				},
 			}).Build()
-			orchestrator := orchestratorMock.NewMockInterface(gomock.NewController(GinkgoT()))
-			orchestrator.EXPECT().ClusterType().Return(consts.ClusterTypeKubernetes).AnyTimes()
-			orchestrator.EXPECT().GetTLSConfig(gomock.Any()).Return(nil, nil).AnyTimes()
 			r := &SriovOperatorConfigReconciler{
 				Client: cl, Scheme: scheme,
-				Orchestrator: orchestrator, StatusPatcher: &fakeStatusPatcher{},
+				StatusPatcher: &fakeStatusPatcher{},
 				renderManifestFn: func(path string, data *render.RenderData) ([]*unstructured.Unstructured, error) {
 					// Exercise the real provider manifests; unrelated components need no objects here.
 					if path == consts.PluginPath || path == consts.DRADriverPath {
@@ -370,9 +362,6 @@ var _ = Describe("SriovOperatorConfig controller with a fake client", func() {
 var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 	var cancel context.CancelFunc
 	var ctx context.Context
-	var mockedTLSConfig *consts.TLSConfig
-	var mockedTLSError error
-
 	BeforeAll(func() {
 		savedGate := vars.FeatureGate
 		// Registered before manager cleanup so the manager stops before restoration.
@@ -401,32 +390,10 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		Expect(err).ToNot(HaveOccurred())
 		statusPatcher := status.NewPatcher(k8sManager.GetClient(), k8sManager.GetEventRecorder("test"), k8sManager.GetScheme(), "test")
 
-		t := GinkgoT()
-		mockCtrl := gomock.NewController(t)
-		orchestrator := orchestratorMock.NewMockInterface(mockCtrl)
-
-		orchestrator.EXPECT().ClusterType().DoAndReturn(func() consts.ClusterType {
-			if vars.ClusterType == consts.ClusterTypeOpenshift {
-				return consts.ClusterTypeOpenshift
-			}
-			return consts.ClusterTypeKubernetes
-		}).AnyTimes()
-
-		// TODO: Change this to add tests for hypershift
-		orchestrator.EXPECT().Flavor().Return(consts.ClusterFlavorDefault).AnyTimes()
-
-		// Mock GetTLSConfig to return dynamic values controlled by each test.
-		orchestrator.EXPECT().GetTLSConfig(gomock.Any()).DoAndReturn(
-			func(_ context.Context) (*consts.TLSConfig, error) {
-				return mockedTLSConfig, mockedTLSError
-			}).AnyTimes()
-
 		err = (&SriovOperatorConfigReconciler{
-			Client:            k8sManager.GetClient(),
-			Scheme:            k8sManager.GetScheme(),
-			Orchestrator:      orchestrator,
-			StatusPatcher:     statusPatcher,
-			UncachedAPIReader: k8sManager.GetAPIReader(),
+			Client:        k8sManager.GetClient(),
+			Scheme:        k8sManager.GetScheme(),
+			StatusPatcher: statusPatcher,
 		}).SetupWithManager(k8sManager)
 		Expect(err).ToNot(HaveOccurred())
 
@@ -472,9 +439,6 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		BeforeEach(func() {
-			mockedTLSConfig = nil
-			mockedTLSError = nil
-
 			var err error
 			config := &sriovnetworkv1.SriovOperatorConfig{}
 
@@ -507,11 +471,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		It("should configure TLS profile flags for webhook operands", func() {
-			mockedTLSConfig = &consts.TLSConfig{
-				CipherSuites:     "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
-				MinTLSVersion:    "VersionTLS13",
-				CurvePreferences: "X25519,secp256r1,secp384r1",
-			}
+			setTLSEnv("TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "VersionTLS13", "X25519,secp256r1,secp384r1")
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -536,11 +496,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		It("should remove TLS profile flags when no TLS config is provided", func() {
-			mockedTLSConfig = &consts.TLSConfig{
-				CipherSuites:     "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
-				MinTLSVersion:    "VersionTLS13",
-				CurvePreferences: "X25519,secp256r1",
-			}
+			setTLSEnv("TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "VersionTLS13", "X25519,secp256r1")
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -554,7 +510,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 				g.Expect(operatorArgs).To(ContainSubstring("--tls-min-version=VersionTLS13"))
 			}, util.APITimeout, util.RetryInterval).Should(Succeed())
 
-			mockedTLSConfig = nil
+			setTLSEnv("", "", "")
 			err = util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -581,8 +537,6 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			DeferCleanup(os.Setenv, "TLS_CURVE_PREFERENCES", os.Getenv("TLS_CURVE_PREFERENCES"))
 			os.Setenv("TLS_CURVE_PREFERENCES", "X25519,secp256r1")
 
-			mockedTLSConfig = nil
-
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -601,36 +555,11 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			}, util.APITimeout, util.RetryInterval).Should(Succeed())
 		})
 
-		It("should fall back to webhook defaults when TLS config retrieval fails", func() {
-			mockedTLSError = errors.NewServiceUnavailable("unable to read TLS profile")
-
-			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
-			Expect(err).NotTo(HaveOccurred())
-
-			Eventually(func(g Gomega) {
-				operatorWebhookDS := &appsv1.DaemonSet{}
-				err := k8sClient.Get(ctx, types.NamespacedName{Name: "operator-webhook", Namespace: testNamespace}, operatorWebhookDS)
-				g.Expect(err).NotTo(HaveOccurred())
-				operatorArgs := strings.Join(operatorWebhookDS.Spec.Template.Spec.Containers[0].Args, " ")
-				g.Expect(operatorArgs).NotTo(ContainSubstring("--tls-cipher-suites="))
-				g.Expect(operatorArgs).NotTo(ContainSubstring("--tls-min-version="))
-
-				injectorDS := &appsv1.DaemonSet{}
-				err = k8sClient.Get(ctx, types.NamespacedName{Name: "network-resources-injector", Namespace: testNamespace}, injectorDS)
-				g.Expect(err).NotTo(HaveOccurred())
-				injectorArgs := strings.Join(injectorDS.Spec.Template.Spec.Containers[0].Args, " ")
-				g.Expect(injectorArgs).NotTo(ContainSubstring("-tls-cipher-suites="))
-				g.Expect(injectorArgs).NotTo(ContainSubstring("-tls-min-version="))
-			}, util.APITimeout, util.RetryInterval).Should(Succeed())
-		})
-
-		It("should use TLS environment variables when orchestrator returns nil", func() {
+		It("should use TLS environment variables when they are set", func() {
 			DeferCleanup(os.Setenv, "TLS_CIPHER_SUITES", os.Getenv("TLS_CIPHER_SUITES"))
 			DeferCleanup(os.Setenv, "TLS_MIN_VERSION", os.Getenv("TLS_MIN_VERSION"))
 			os.Setenv("TLS_CIPHER_SUITES", "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
-
-			mockedTLSConfig = nil
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -652,66 +581,11 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			}, util.APITimeout, util.RetryInterval).Should(Succeed())
 		})
 
-		It("should override TLS environment variables when orchestrator returns non-nil config", func() {
-			DeferCleanup(os.Setenv, "TLS_CIPHER_SUITES", os.Getenv("TLS_CIPHER_SUITES"))
-			DeferCleanup(os.Setenv, "TLS_MIN_VERSION", os.Getenv("TLS_MIN_VERSION"))
-			os.Setenv("TLS_CIPHER_SUITES", "TLS_AES_128_GCM_SHA256")
-			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
-
-			mockedTLSConfig = &consts.TLSConfig{
-				CipherSuites:  "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
-				MinTLSVersion: "VersionTLS13",
-			}
-
-			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
-			Expect(err).NotTo(HaveOccurred())
-
-			Eventually(func(g Gomega) {
-				operatorWebhookDS := &appsv1.DaemonSet{}
-				err := k8sClient.Get(ctx, types.NamespacedName{Name: "operator-webhook", Namespace: testNamespace}, operatorWebhookDS)
-				g.Expect(err).NotTo(HaveOccurred())
-				operatorArgs := strings.Join(operatorWebhookDS.Spec.Template.Spec.Containers[0].Args, " ")
-				g.Expect(operatorArgs).To(ContainSubstring("--tls-cipher-suites=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"))
-				g.Expect(operatorArgs).To(ContainSubstring("--tls-min-version=VersionTLS13"))
-				g.Expect(operatorArgs).NotTo(ContainSubstring("TLS_AES_128_GCM_SHA256"))
-				g.Expect(operatorArgs).NotTo(ContainSubstring("VersionTLS12"))
-
-				injectorDS := &appsv1.DaemonSet{}
-				err = k8sClient.Get(ctx, types.NamespacedName{Name: "network-resources-injector", Namespace: testNamespace}, injectorDS)
-				g.Expect(err).NotTo(HaveOccurred())
-				injectorArgs := strings.Join(injectorDS.Spec.Template.Spec.Containers[0].Args, " ")
-				g.Expect(injectorArgs).To(ContainSubstring("-tls-cipher-suites=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"))
-				g.Expect(injectorArgs).To(ContainSubstring("-tls-min-version=VersionTLS13"))
-				g.Expect(injectorArgs).NotTo(ContainSubstring("TLS_AES_128_GCM_SHA256"))
-				g.Expect(injectorArgs).NotTo(ContainSubstring("VersionTLS12"))
-			}, util.APITimeout, util.RetryInterval).Should(Succeed())
-		})
-
-		It("should fail reconciliation when orchestrator returns error so it requeues", func() {
-			DeferCleanup(os.Setenv, "TLS_CIPHER_SUITES", os.Getenv("TLS_CIPHER_SUITES"))
-			DeferCleanup(os.Setenv, "TLS_MIN_VERSION", os.Getenv("TLS_MIN_VERSION"))
-			os.Setenv("TLS_CIPHER_SUITES", "TLS_AES_256_GCM_SHA384")
-			os.Setenv("TLS_MIN_VERSION", "VersionTLS13")
-
-			mockedTLSError = errors.NewServiceUnavailable("unable to read TLS profile")
-
-			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
-			Expect(err).NotTo(HaveOccurred())
-
-			Consistently(func(g Gomega) {
-				config := &sriovnetworkv1.SriovOperatorConfig{}
-				err := k8sClient.Get(ctx, types.NamespacedName{Namespace: testNamespace, Name: "default"}, config)
-				g.Expect(err).NotTo(HaveOccurred())
-			}, "2s", "200ms").Should(Succeed())
-		})
-
 		It("should fail reconciliation when TLS environment variables are invalid", func() {
 			DeferCleanup(os.Setenv, "TLS_CIPHER_SUITES", os.Getenv("TLS_CIPHER_SUITES"))
 			DeferCleanup(os.Setenv, "TLS_MIN_VERSION", os.Getenv("TLS_MIN_VERSION"))
 			os.Setenv("TLS_CIPHER_SUITES", "COMPLETELY-INVALID-CIPHER")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
-
-			mockedTLSConfig = nil
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -728,8 +602,6 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			DeferCleanup(os.Setenv, "TLS_MIN_VERSION", os.Getenv("TLS_MIN_VERSION"))
 			os.Setenv("TLS_CIPHER_SUITES", "ECDHE-RSA-AES128-GCM-SHA256")
 			os.Setenv("TLS_MIN_VERSION", "VersionTLS12")
-
-			mockedTLSConfig = nil
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -784,75 +656,13 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			}, util.APITimeout, util.RetryInterval).Should(Succeed())
 		})
 
-		It("should map unsupported configuration errors to Ready=False", func() {
-			config := makeDefaultSriovOpConfig()
-			config.Generation = 7
-			patcher := &fakeStatusPatcher{}
-
-			reconciler := &SriovOperatorConfigReconciler{
-				StatusPatcher: patcher,
-			}
-
-			err := reconciler.applyReadyCondition(ctx, config, errSystemdModeOnHypershift)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(patcher.conditions).To(HaveLen(1))
-
-			readyCondition := patcher.conditions[0]
-			Expect(readyCondition.Type).To(Equal(sriovnetworkv1.ConditionReady))
-			Expect(readyCondition.Status).To(Equal(metav1.ConditionFalse))
-			Expect(readyCondition.Reason).To(Equal(sriovnetworkv1.ReasonUnsupportedConfiguration))
-			Expect(readyCondition.ObservedGeneration).To(Equal(config.Generation))
-		})
-
-		It("should set Ready=False for HyperShift systemd configuration when reconciled directly", func() {
-			config := makeDefaultSriovOpConfig()
-			config.SetName("hypershift-systemd-config")
-			config.Spec.ConfigurationMode = sriovnetworkv1.SystemdConfigurationMode
-			Expect(k8sClient.Create(ctx, config)).To(Succeed())
-			DeferCleanup(cleanupSriovOperatorConfig, config.Namespace, config.Name)
-
-			mockCtrl := gomock.NewController(GinkgoT())
-			orchestrator := orchestratorMock.NewMockInterface(mockCtrl)
-			orchestrator.EXPECT().ClusterType().Return(consts.ClusterTypeOpenshift).AnyTimes()
-			orchestrator.EXPECT().Flavor().Return(consts.ClusterFlavorHypershift).AnyTimes()
-			orchestrator.EXPECT().GetTLSConfig(gomock.Any()).Return(nil, nil).AnyTimes()
-
-			reconciler := newDirectSriovOperatorConfigReconciler(orchestrator)
-			reconciler.renderManifestFn = func(string, *render.RenderData) ([]*unstructured.Unstructured, error) {
-				return nil, nil
-			}
-			_, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{
-				Namespace: config.Namespace,
-				Name:      config.Name,
-			}})
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal(errSystemdModeOnHypershift.Error()))
-
-			Eventually(func(g Gomega) {
-				updatedConfig := &sriovnetworkv1.SriovOperatorConfig{}
-				err := k8sClient.Get(ctx, types.NamespacedName{Namespace: config.Namespace, Name: config.Name}, updatedConfig)
-				g.Expect(err).NotTo(HaveOccurred())
-
-				readyCondition := findCondition(updatedConfig.Status.Conditions, sriovnetworkv1.ConditionReady)
-				g.Expect(readyCondition).NotTo(BeNil())
-				g.Expect(readyCondition.Status).To(Equal(metav1.ConditionFalse))
-				g.Expect(readyCondition.Reason).To(Equal(sriovnetworkv1.ReasonUnsupportedConfiguration))
-				g.Expect(readyCondition.Message).To(Equal(errSystemdModeOnHypershift.Error()))
-			}, util.APITimeout, util.RetryInterval).Should(Succeed())
-		})
-
 		It("should set Ready=False when apply fails during direct reconcile", func() {
 			config := makeDefaultSriovOpConfig()
 			config.SetName("apply-failure-config")
 			Expect(k8sClient.Create(ctx, config)).To(Succeed())
 			DeferCleanup(cleanupSriovOperatorConfig, config.Namespace, config.Name)
 
-			mockCtrl := gomock.NewController(GinkgoT())
-			orchestrator := orchestratorMock.NewMockInterface(mockCtrl)
-			orchestrator.EXPECT().ClusterType().Return(consts.ClusterTypeKubernetes).AnyTimes()
-			orchestrator.EXPECT().GetTLSConfig(gomock.Any()).Return(nil, nil).AnyTimes()
-
-			reconciler := newDirectSriovOperatorConfigReconciler(orchestrator)
+			reconciler := newDirectSriovOperatorConfigReconciler()
 			reconciler.renderManifestFn = func(string, *render.RenderData) ([]*unstructured.Unstructured, error) {
 				return []*unstructured.Unstructured{{
 					Object: map[string]interface{}{
@@ -1284,11 +1094,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 				})
 
 				It("should render tls profile flags for metrics exporter kube-rbac-proxy", func() {
-					mockedTLSConfig = &consts.TLSConfig{
-						CipherSuites:     "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
-						MinTLSVersion:    "VersionTLS13",
-						CurvePreferences: "X25519,secp256r1",
-					}
+					setTLSEnv("TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "VersionTLS13", "X25519,secp256r1")
 
 					err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 					Expect(err).NotTo(HaveOccurred())
@@ -1415,8 +1221,7 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 		})
 
 		// This test verifies that the CABundle field in the webhook configuration  added by third party components is not
-		// removed during the reconciliation loop. This is important when dealing with OpenShift certificate mangement:
-		// https://docs.openshift.com/container-platform/4.15/security/certificates/service-serving-certificate.html
+		// removed during the reconciliation loop. This is important when dealing with externally managed certificates.
 		// and when CertManager is used
 		It("should not remove the field Spec.ClientConfig.CABundle from webhook configuration when reconciling", func() {
 			validateCfg := &admv1.ValidatingWebhookConfiguration{}
@@ -1449,9 +1254,6 @@ var _ = Describe("SriovOperatorConfig controller", Ordered, func() {
 			DeferCleanup(os.Setenv, "ADMISSION_CONTROLLERS_CERTIFICATES_INJECTOR_CA_CRT", os.Getenv("ADMISSION_CONTROLLERS_CERTIFICATES_INJECTOR_CA_CRT"))
 			// echo "ca-bundle-2" | base64 -w 0
 			os.Setenv("ADMISSION_CONTROLLERS_CERTIFICATES_INJECTOR_CA_CRT", "Y2EtYnVuZGxlLTIK")
-
-			DeferCleanup(func(old consts.ClusterType) { vars.ClusterType = old }, vars.ClusterType)
-			vars.ClusterType = consts.ClusterTypeKubernetes
 
 			err := util.TriggerSriovOperatorConfigReconcile(k8sClient, testNamespace)
 			Expect(err).NotTo(HaveOccurred())
@@ -1540,15 +1342,20 @@ func (f *fakeStatusPatcher) ApplyStatus(_ context.Context, _ client.Object, _ ma
 	return nil
 }
 
+// setTLSEnv sets the operator TLS environment variables for the current test.
+func setTLSEnv(cipherSuites, minVersion, curvePreferences string) {
+	GinkgoT().Setenv("TLS_CIPHER_SUITES", cipherSuites)
+	GinkgoT().Setenv("TLS_MIN_VERSION", minVersion)
+	GinkgoT().Setenv("TLS_CURVE_PREFERENCES", curvePreferences)
+}
+
 // newDirectSriovOperatorConfigReconciler returns a reconciler wired for direct
 // Reconcile invocations against the envtest API.
-func newDirectSriovOperatorConfigReconciler(orchestrator *orchestratorMock.MockInterface) *SriovOperatorConfigReconciler {
+func newDirectSriovOperatorConfigReconciler() *SriovOperatorConfigReconciler {
 	return &SriovOperatorConfigReconciler{
-		Client:            k8sClient,
-		Scheme:            vars.Scheme,
-		Orchestrator:      orchestrator,
-		StatusPatcher:     status.NewPatcher(k8sClient, nil, vars.Scheme, "direct-test"),
-		UncachedAPIReader: k8sClient,
+		Client:        k8sClient,
+		Scheme:        vars.Scheme,
+		StatusPatcher: status.NewPatcher(k8sClient, nil, vars.Scheme, "direct-test"),
 	}
 }
 

@@ -75,7 +75,7 @@ var _ = Describe("[sriov] aws platform", Ordered, func() {
 			Eventually(func() int64 {
 				testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+				resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 				allocatable, _ := resNum.AsInt64()
 				return allocatable
 			}, 10*time.Minute, time.Second).Should(Equal(int64(1)))
@@ -94,10 +94,10 @@ var _ = Describe("[sriov] aws platform", Ordered, func() {
 			podDefinition.Annotations = map[string]string{"k8s.v1.cni.cncf.io/networks": resourceName}
 			podDefinition.Spec.Containers[0].Resources = corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{
-					corev1.ResourceName("openshift.io/" + resourceName): resource.MustParse("1"),
+					corev1.ResourceName("clastix.io/" + resourceName): resource.MustParse("1"),
 				},
 				Limits: corev1.ResourceList{
-					corev1.ResourceName("openshift.io/" + resourceName): resource.MustParse("1"),
+					corev1.ResourceName("clastix.io/" + resourceName): resource.MustParse("1"),
 				},
 			}
 			runningPod, err := clients.Pods(namespaces.Test).Create(context.Background(), podDefinition, metav1.CreateOptions{})
@@ -144,7 +144,7 @@ var _ = Describe("[sriov] aws platform", Ordered, func() {
 			Eventually(func() int64 {
 				testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+				resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 				allocatable, _ := resNum.AsInt64()
 				return allocatable
 			}, 10*time.Minute, time.Second).Should(Equal(int64(1)))
@@ -157,10 +157,10 @@ var _ = Describe("[sriov] aws platform", Ordered, func() {
 			podDefinition := pod.GetDefinition()
 			podDefinition.Spec.Containers[0].Resources = corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{
-					corev1.ResourceName("openshift.io/" + resourceName): resource.MustParse("1"),
+					corev1.ResourceName("clastix.io/" + resourceName): resource.MustParse("1"),
 				},
 				Limits: corev1.ResourceList{
-					corev1.ResourceName("openshift.io/" + resourceName): resource.MustParse("1"),
+					corev1.ResourceName("clastix.io/" + resourceName): resource.MustParse("1"),
 				},
 			}
 
@@ -216,7 +216,7 @@ var _ = Describe("[sriov] aws platform", Ordered, func() {
 			Eventually(func() int64 {
 				testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+				resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 				allocatable, _ := resNum.AsInt64()
 				return allocatable
 			}, 2*time.Minute, time.Second).Should(Equal(int64(0)))
@@ -246,7 +246,7 @@ func GetNetworkAttachmentDefinition(resourceName, namespace string) *netattdefv1
 			Name:      resourceName,
 			Namespace: namespace,
 			Annotations: map[string]string{
-				"k8s.v1.cni.cncf.io/resourceName": fmt.Sprintf("openshift.io/%s", resourceName),
+				"k8s.v1.cni.cncf.io/resourceName": fmt.Sprintf("clastix.io/%s", resourceName),
 			},
 		},
 		Spec: netattdefv1.NetworkAttachmentDefinitionSpec{

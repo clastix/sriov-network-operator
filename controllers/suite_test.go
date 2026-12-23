@@ -43,8 +43,6 @@ import (
 
 	sriovdrav1alpha1 "github.com/k8snetworkplumbingwg/dra-driver-sriov/pkg/api/sriovdra/v1alpha1"
 	netattdefv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
-	openshiftconfigv1 "github.com/openshift/api/config/v1"
-	mcfgv1 "github.com/openshift/api/machineconfiguration/v1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 
 	//+kubebuilder:scaffold:imports
@@ -64,7 +62,7 @@ var (
 )
 
 // Define utility constants for object names and testing timeouts/durations and intervals.
-const testNamespace = "openshift-sriov-network-operator"
+const testNamespace = "sriov-network-operator"
 
 func setupK8sManagerForTest() (manager.Manager, error) {
 	k8sManager, err := ctrl.NewManager(cfg, ctrl.Options{
@@ -111,9 +109,9 @@ var _ = BeforeSuite(func() {
 
 	By("setting up env variables for tests")
 	Expect(err).NotTo(HaveOccurred())
-	err = os.Setenv("RESOURCE_PREFIX", "openshift.io")
+	err = os.Setenv("RESOURCE_PREFIX", "clastix.io")
 	Expect(err).NotTo(HaveOccurred())
-	err = os.Setenv("NAMESPACE", "openshift-sriov-network-operator")
+	err = os.Setenv("NAMESPACE", "sriov-network-operator")
 	Expect(err).NotTo(HaveOccurred())
 	err = os.Setenv("ADMISSION_CONTROLLERS_ENABLED", "true")
 	Expect(err).NotTo(HaveOccurred())
@@ -179,10 +177,6 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	err = netattdefv1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
-	err = mcfgv1.AddToScheme(scheme.Scheme)
-	Expect(err).NotTo(HaveOccurred())
-	err = openshiftconfigv1.AddToScheme(scheme.Scheme)
-	Expect(err).NotTo(HaveOccurred())
 	err = monitoringv1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
@@ -213,18 +207,6 @@ var _ = BeforeSuite(func() {
 			Namespace: testNamespace,
 		}}
 	Expect(k8sClient.Create(context.Background(), sa)).Should(Succeed())
-
-	// Create openshift Infrastructure
-	infra := &openshiftconfigv1.Infrastructure{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "cluster",
-		},
-		Spec: openshiftconfigv1.InfrastructureSpec{},
-		Status: openshiftconfigv1.InfrastructureStatus{
-			ControlPlaneTopology: openshiftconfigv1.HighlyAvailableTopologyMode,
-		},
-	}
-	Expect(k8sClient.Create(context.Background(), infra)).Should(Succeed())
 })
 
 var _ = AfterSuite(func() {

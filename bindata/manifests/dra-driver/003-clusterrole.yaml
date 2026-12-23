@@ -4,7 +4,7 @@ kind: ClusterRole
 metadata:
   name: sriov-dra-driver
   labels:
-    sriovnetwork.openshift.io/generated-by: sriov-network-operator
+    sriovnetwork.clastix.io/generated-by: sriov-network-operator
 rules:
 - apiGroups:
   - resource.k8s.io
@@ -73,7 +73,7 @@ kind: ClusterRoleBinding
 metadata:
   name: sriov-dra-driver
   labels:
-    sriovnetwork.openshift.io/generated-by: sriov-network-operator
+    sriovnetwork.clastix.io/generated-by: sriov-network-operator
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole

@@ -18,12 +18,9 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	mcfgv1 "github.com/openshift/api/machineconfiguration/v1"
-
 	sriovnetworkv1 "github.com/k8snetworkplumbingwg/sriov-network-operator/api/v1"
 	constants "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	drainMock "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/drain/mock"
-	orchestratorMock "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator/mock"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/status"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/utils"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
@@ -40,12 +37,6 @@ var _ = Describe("Drain Controller", Ordered, func() {
 		k8sManager, err := setupK8sManagerForTest()
 		Expect(err).ToNot(HaveOccurred())
 
-		t := GinkgoT()
-		mockCtrl := gomock.NewController(t)
-		orchestrator := orchestratorMock.NewMockInterface(mockCtrl)
-		orchestrator.EXPECT().BeforeDrainNode(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
-		orchestrator.EXPECT().AfterCompleteDrainNode(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
-
 		// we need a client that doesn't use the local cache for the objects
 		drainKClient, err := client.New(cfg, client.Options{
 			Scheme: scheme.Scheme,
@@ -53,7 +44,6 @@ var _ = Describe("Drain Controller", Ordered, func() {
 				DisableFor: []client.Object{
 					&sriovnetworkv1.SriovNetworkNodeState{},
 					&corev1.Node{},
-					&mcfgv1.MachineConfigPool{},
 				},
 			},
 		})
@@ -63,7 +53,6 @@ var _ = Describe("Drain Controller", Ordered, func() {
 		drainController, err := NewDrainReconcileController(drainKClient,
 			k8sManager.GetScheme(),
 			k8sManager.GetEventRecorder("operator"),
-			orchestrator,
 			status.NewPatcher(drainKClient, k8sManager.GetEventRecorder("test-drain"), k8sManager.GetScheme(), "test-drain"))
 		Expect(err).ToNot(HaveOccurred())
 		err = drainController.SetupWithManager(k8sManager)
@@ -542,8 +531,7 @@ func createNode(ctx context.Context, nodeName string,
 		ObjectMeta: metav1.ObjectMeta{
 			Name: nodeName,
 			Annotations: map[string]string{
-				constants.NodeDrainAnnotation:                     constants.DrainIdle,
-				"machineconfiguration.openshift.io/desiredConfig": "worker-1",
+				constants.NodeDrainAnnotation: constants.DrainIdle,
 			},
 			Labels: map[string]string{
 				"test": "",
@@ -576,8 +564,7 @@ func createNodeWithLabel(ctx context.Context, nodeName string, label string) (*c
 		ObjectMeta: metav1.ObjectMeta{
 			Name: nodeName,
 			Annotations: map[string]string{
-				constants.NodeDrainAnnotation:                     constants.DrainIdle,
-				"machineconfiguration.openshift.io/desiredConfig": "worker-1",
+				constants.NodeDrainAnnotation: constants.DrainIdle,
 			},
 			Labels: map[string]string{
 				label: "",

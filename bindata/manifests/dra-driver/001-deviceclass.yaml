@@ -4,7 +4,7 @@ kind: DeviceClass
 metadata:
   name: sriovnetwork.k8snetworkplumbingwg.io
   labels:
-    sriovnetwork.openshift.io/generated-by: sriov-network-operator
+    sriovnetwork.clastix.io/generated-by: sriov-network-operator
 spec:
   selectors:
   - cel: 

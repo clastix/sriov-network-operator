@@ -27,11 +27,11 @@ The following manufacturers/NICs are known to work:
 ### Deploy SriovNetworkNodePolicy
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: vdpa-policy
-  namespace: openshift-sriov-network-operator
+  namespace: sriov-network-operator
 spec:
   nodeSelector:
     feature.node.kubernetes.io/network-sriov.capable: "true"
@@ -58,7 +58,7 @@ metadata:
   name: ovn-kubernetes-a
   namespace: kube-system
   annotations:
-    k8s.v1.cni.cncf.io/resourceName: openshift.io/mlxnics
+    k8s.v1.cni.cncf.io/resourceName: clastix.io/mlxnics
 spec:
   config: '{
       "cniVersion": "0.3.1",

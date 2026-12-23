@@ -172,12 +172,10 @@ func expectAggregate(result aggregateResult, generation int64, matched, ready in
 var _ = Describe("Aggregate status", func() {
 	BeforeEach(func() {
 		previousNamespace := vars.Namespace
-		previousClusterType := vars.ClusterType
-		vars.ClusterType = constants.ClusterTypeKubernetes
 		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{GenerateName: "aggregate-status-"}}
 		createAggregateObjects(ns)
 		vars.Namespace = ns.Name
-		DeferCleanup(func() { vars.Namespace = previousNamespace; vars.ClusterType = previousClusterType })
+		DeferCleanup(func() { vars.Namespace = previousNamespace })
 	})
 
 	It("reports an operator-config read error as unknown while keeping the default policy ignored", func(ctx context.Context) {
@@ -590,7 +588,7 @@ var _ = Describe("Aggregate status", func() {
 		expectAggregate(regularPoolStatus(ctx, k8sClient, pool), pool.Generation, 1, 1, sriovnetworkv1.ReasonPoolConfigReady)
 	})
 
-	It("converges through the running Kubernetes controller without MachineConfig types", func(ctx context.Context) {
+	It("converges through the running Kubernetes controller", func(ctx context.Context) {
 		kubernetesScheme := runtime.NewScheme()
 		Expect(corev1.AddToScheme(kubernetesScheme)).To(Succeed())
 		Expect(sriovnetworkv1.AddToScheme(kubernetesScheme)).To(Succeed())
@@ -745,111 +743,80 @@ var _ = Describe("Aggregate status helpers", func() {
 
 var _ = Describe("Aggregate hardware offload status", func() {
 	BeforeEach(func() {
-		previousNamespace, previousClusterType := vars.Namespace, vars.ClusterType
+		previousNamespace := vars.Namespace
 		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{GenerateName: "aggregate-offload-"}}
 		createAggregateObjects(ns)
 		vars.Namespace = ns.Name
-		DeferCleanup(func() { vars.Namespace = previousNamespace; vars.ClusterType = previousClusterType })
+		DeferCleanup(func() { vars.Namespace = previousNamespace })
 	})
 
-	DescribeTable("uses the platform's configuration flow",
-		func(clusterType constants.ClusterType) {
-			ctx := context.Background()
-			vars.ClusterType = clusterType
-			pool := &sriovnetworkv1.SriovNetworkPoolConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: "offload", Namespace: vars.Namespace},
-				Spec: sriovnetworkv1.SriovNetworkPoolConfigSpec{
-					OvsHardwareOffloadConfig: &sriovnetworkv1.OvsHardwareOffloadConfig{
-						Name: "infra", OvsConfig: map[string]string{"hw-offload": "true", "max-idle": "10000"}}},
-			}
-			node, config := testManagedNode("offload-worker"), testOperatorConfig()
-			createAggregateObjects(pool, node, config)
-			state := aggregateNodeState(node)
-			r := &AggregateStatusReconciler{Client: k8sClient,
-				StatusPatcher: status.NewPatcher(k8sClient, nil, k8sClient.Scheme(), "aggregate-offload-test")}
-			reconcile := func() {
-				_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKey{Name: aggregateStatusSyncEventName}})
-				Expect(err).NotTo(HaveOccurred())
-				Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), pool)).To(Succeed())
-			}
-			assertCounts := func(ready int32, reason string) {
-				Expect(pool.Status.MatchedNodeCount).To(Equal(new(int32(1))))
-				Expect(pool.Status.ReadyNodeCount).To(Equal(&ready))
-				Expect(pool.Status.Conditions).To(HaveLen(1))
-				Expect(pool.Status.Conditions[0].Reason).To(Equal(reason))
-				Expect(pool.Status.Conditions[0].ObservedGeneration).To(Equal(pool.Generation))
-				wantStatus := metav1.ConditionFalse
-				if ready == 1 {
-					wantStatus = metav1.ConditionTrue
-				}
-				Expect(pool.Status.Conditions[0].Status).To(Equal(wantStatus))
-			}
-			if clusterType == constants.ClusterTypeOpenshift {
-				pool.Spec.OvsHardwareOffloadConfig.Name = ""
-				Expect(k8sClient.Update(ctx, pool)).To(Succeed())
-				reconcile()
-				assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
-				pool.Spec.OvsHardwareOffloadConfig.Name = "infra"
-				Expect(k8sClient.Update(ctx, pool)).To(Succeed())
-			}
-			selected, _, err := findNodePoolConfig(ctx, node, k8sClient)
+	It("applies OVS configuration through NodeStates", func() {
+		ctx := context.Background()
+		pool := &sriovnetworkv1.SriovNetworkPoolConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "offload", Namespace: vars.Namespace},
+			Spec: sriovnetworkv1.SriovNetworkPoolConfigSpec{
+				OvsHardwareOffloadConfig: &sriovnetworkv1.OvsHardwareOffloadConfig{
+					Name: "infra", OvsConfig: map[string]string{"hw-offload": "true", "max-idle": "10000"}}},
+		}
+		node, config := testManagedNode("offload-worker"), testOperatorConfig()
+		createAggregateObjects(pool, node, config)
+		state := aggregateNodeState(node)
+		r := &AggregateStatusReconciler{Client: k8sClient,
+			StatusPatcher: status.NewPatcher(k8sClient, nil, k8sClient.Scheme(), "aggregate-offload-test")}
+		reconcile := func() {
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKey{Name: aggregateStatusSyncEventName}})
 			Expect(err).NotTo(HaveOccurred())
-			if clusterType == constants.ClusterTypeOpenshift {
-				Expect(selected.Name).NotTo(Equal(pool.Name))
-			} else {
-				Expect(selected.Name).To(Equal(pool.Name))
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), pool)).To(Succeed())
+		}
+		assertCounts := func(ready int32, reason string) {
+			Expect(pool.Status.MatchedNodeCount).To(Equal(new(int32(1))))
+			Expect(pool.Status.ReadyNodeCount).To(Equal(&ready))
+			Expect(pool.Status.Conditions).To(HaveLen(1))
+			Expect(pool.Status.Conditions[0].Reason).To(Equal(reason))
+			Expect(pool.Status.Conditions[0].ObservedGeneration).To(Equal(pool.Generation))
+			wantStatus := metav1.ConditionFalse
+			if ready == 1 {
+				wantStatus = metav1.ConditionTrue
 			}
+			Expect(pool.Status.Conditions[0].Status).To(Equal(wantStatus))
+		}
+		selected, _, err := findNodePoolConfig(ctx, node, k8sClient)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(selected.Name).To(Equal(pool.Name))
+		reconcile()
+		assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
+		policyReconciler := &SriovNetworkNodePolicyReconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
+		syncNode := func() {
+			Expect(policyReconciler.syncAllSriovNetworkNodeStates(ctx, config,
+				&sriovnetworkv1.SriovNetworkNodePolicyList{}, &corev1.NodeList{Items: []corev1.Node{*node}})).To(Succeed())
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(state), state)).To(Succeed())
+			Expect(state.Spec.System.OvsConfig).To(Equal(pool.Spec.OvsHardwareOffloadConfig.OvsConfig))
+			Expect(pool.RevisionMatchesInObject(state)).To(BeTrue())
+		}
+		applyNode := func() {
+			state.SetNodeStateConfigurationConditions(constants.SyncStatusSucceeded, "", false)
+			Expect(k8sClient.Status().Update(ctx, state)).To(Succeed())
 			reconcile()
-			if clusterType == constants.ClusterTypeOpenshift {
-				Expect(pool.Status.Conditions).To(HaveLen(1))
-				Expect(pool.Status.Conditions[0].Status).To(Equal(metav1.ConditionFalse))
-				Expect(pool.Status.Conditions[0].Reason).To(Equal(sriovnetworkv1.ReasonUnsupportedConfiguration))
-				Expect(pool.Status.Conditions[0].ObservedGeneration).To(Equal(pool.Generation))
-				Expect(pool.Status.MatchedNodeCount).To(BeNil())
-				Expect(pool.Status.ReadyNodeCount).To(BeNil())
-			} else {
-				assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
-				policyReconciler := &SriovNetworkNodePolicyReconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
-				syncNode := func() {
-					Expect(policyReconciler.syncAllSriovNetworkNodeStates(ctx, config,
-						&sriovnetworkv1.SriovNetworkNodePolicyList{}, &corev1.NodeList{Items: []corev1.Node{*node}})).To(Succeed())
-					Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(state), state)).To(Succeed())
-					Expect(state.Spec.System.OvsConfig).To(Equal(pool.Spec.OvsHardwareOffloadConfig.OvsConfig))
-					Expect(pool.RevisionMatchesInObject(state)).To(BeTrue())
-				}
-				applyNode := func() {
-					state.SetNodeStateConfigurationConditions(constants.SyncStatusSucceeded, "", false)
-					Expect(k8sClient.Status().Update(ctx, state)).To(Succeed())
-					reconcile()
-					assertCounts(1, sriovnetworkv1.ReasonPoolConfigReady)
-				}
-				syncNode()
-				reconcile()
-				assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
-				applyNode()
-				pool.Spec.OvsHardwareOffloadConfig.OvsConfig["max-idle"] = "30000"
-				Expect(k8sClient.Update(ctx, pool)).To(Succeed())
-				reconcile()
-				assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
-				syncNode()
-				reconcile()
-				assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
-				applyNode()
-			}
+			assertCounts(1, sriovnetworkv1.ReasonPoolConfigReady)
+		}
+		syncNode()
+		reconcile()
+		assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
+		applyNode()
+		pool.Spec.OvsHardwareOffloadConfig.OvsConfig["max-idle"] = "30000"
+		Expect(k8sClient.Update(ctx, pool)).To(Succeed())
+		reconcile()
+		assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
+		syncNode()
+		reconcile()
+		assertCounts(0, sriovnetworkv1.ReasonApplyingConfiguration)
+		applyNode()
 
-			other := &sriovnetworkv1.SriovNetworkPoolConfig{ObjectMeta: metav1.ObjectMeta{Name: "overlap", Namespace: vars.Namespace}}
-			createDrainOnlyPool(other)
-			reconcile()
-			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(other), other)).To(Succeed())
-			if clusterType == constants.ClusterTypeOpenshift {
-				Expect(other.Status.Conditions[0].Status).To(Equal(metav1.ConditionTrue))
-				Expect(other.Status.ReadyNodeCount).To(Equal(new(int32(1))))
-			} else {
-				assertCounts(0, sriovnetworkv1.ReasonPoolConflict)
-				Expect(other.Status.Conditions[0].Reason).To(Equal(sriovnetworkv1.ReasonPoolConflict))
-			}
-		},
-		Entry("OpenShift skips MachineConfig hardware offload", constants.ClusterTypeOpenshift),
-		Entry("Kubernetes applies OVS configuration through NodeStates", constants.ClusterTypeKubernetes),
-	)
+		other := &sriovnetworkv1.SriovNetworkPoolConfig{ObjectMeta: metav1.ObjectMeta{Name: "overlap", Namespace: vars.Namespace}}
+		createDrainOnlyPool(other)
+		reconcile()
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(other), other)).To(Succeed())
+		assertCounts(0, sriovnetworkv1.ReasonPoolConflict)
+		Expect(other.Status.Conditions[0].Reason).To(Equal(sriovnetworkv1.ReasonPoolConflict))
+	})
 })

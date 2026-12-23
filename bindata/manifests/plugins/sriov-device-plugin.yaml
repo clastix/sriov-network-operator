@@ -7,7 +7,6 @@ metadata:
   annotations:
     kubernetes.io/description: |
       This daemon set launches the SR-IOV network device plugin on each node.
-    release.openshift.io/version: "{{.ReleaseVersion}}"
 spec:
   selector:
     matchLabels:
@@ -22,7 +21,6 @@ spec:
         app: sriov-device-plugin
         component: network
         type: infra
-        openshift.io/component: network
         # NOTE: The controller uses equality.Semantic.DeepDerivative(in.Spec, ds.Spec)
         # to detect changes in the DaemonSet's spec and decide if an update is needed.
         # To ensure the init container is properly managed when toggling the

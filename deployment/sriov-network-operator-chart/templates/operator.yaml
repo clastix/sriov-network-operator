@@ -13,8 +13,6 @@ spec:
     type: Recreate
   template:
     metadata:
-      annotations:
-        openshift.io/required-scc: restricted-v2
       labels:
         name: sriov-network-operator
     spec:
@@ -133,8 +131,6 @@ spec:
               value: {{ .Release.AppVersion }}
             - name: SRIOV_CNI_BIN_PATH
               value: {{ .Values.operator.cniBinPath }}
-            - name: CLUSTER_TYPE
-              value: {{ .Values.operator.clusterType }}
             - name: STALE_NODE_STATE_CLEANUP_DELAY_MINUTES
               value: "{{ .Values.operator.staleNodeStateCleanupDelayMinutes }}"
             {{- range $k, $v := .Values.operator.extraEnv }}

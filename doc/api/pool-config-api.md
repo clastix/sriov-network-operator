@@ -31,7 +31,7 @@ The SriovNetworkPoolConfig serves multiple purposes:
 Configure parallel draining to reduce maintenance time:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: worker-pool
@@ -48,7 +48,7 @@ This configuration allows draining a maximum of 2 worker nodes in parallel durin
 ### Percentage-Based Availability
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: percentage-pool
@@ -72,7 +72,7 @@ The `rdmaMode` field configures the RDMA (Remote Direct Memory Access) subsystem
 ### Exclusive RDMA Mode Example
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: rdma-workers
@@ -96,7 +96,7 @@ spec:
 
 ```yaml
 # Production pool - conservative updates
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: production-pool
@@ -110,7 +110,7 @@ spec:
       sriov-rdma: "true"
 ---
 # Development pool - faster updates
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: development-pool
@@ -125,7 +125,7 @@ spec:
 ### Complex Node Selection
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: gpu-sriov-pool
@@ -193,7 +193,7 @@ Plan maintenance considering pool configurations:
 
 ```yaml
 # Maintenance-friendly configuration
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: maintenance-pool

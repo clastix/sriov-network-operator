@@ -35,9 +35,9 @@ type SriovIBNetworkReconciler struct {
 	genericReconciler *genericNetworkReconciler
 }
 
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovibnetworks,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovibnetworks/status,verbs=get;update;patch
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovibnetworks/finalizers,verbs=update
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovibnetworks,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovibnetworks/status,verbs=get;update;patch
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovibnetworks/finalizers,verbs=update
 
 // Reconcile loop for SriovIBNetwork CRs
 func (r *SriovIBNetworkReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {

@@ -29,7 +29,6 @@ export NAMESPACE="sriov-network-operator"
 export OPERATOR_NAMESPACE="sriov-network-operator"
 export SKIP_VAR_SET=""
 export OPERATOR_EXEC=kubectl
-export CLUSTER_TYPE=kubernetes
 export CLUSTER_HAS_EMULATED_PF=TRUE
 
 if [ "$NUM_OF_WORKERS" -lt 2 ] || [ "$NUM_OF_WORKERS" -gt 256 ]; then

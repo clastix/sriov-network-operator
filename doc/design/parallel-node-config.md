@@ -41,9 +41,9 @@ A new Drain controller will be introduced to manage node drain and cordon proced
 drain and use `drain lock` in config daemon anymore. The overall drain process will be covered by the following states:
 
 ```golang
-NodeDrainAnnotation             = "sriovnetwork.openshift.io/state"
-NodeStateDrainAnnotation        = "sriovnetwork.openshift.io/desired-state"
-NodeStateDrainAnnotationCurrent = "sriovnetwork.openshift.io/current-state"
+NodeDrainAnnotation             = "sriovnetwork.clastix.io/state"
+NodeStateDrainAnnotation        = "sriovnetwork.clastix.io/desired-state"
+NodeStateDrainAnnotationCurrent = "sriovnetwork.clastix.io/current-state"
 DrainIdle                       = "Idle"
 DrainRequired                   = "Drain_Required"
 RebootRequired                  = "Reboot_Required"
@@ -51,12 +51,12 @@ Draining                        = "Draining"
 DrainComplete                   = "DrainComplete"
 ```
 
-Drain controller will watch for Node annotation, `sriovnetwork.openshift.io/state` 
-and SriovNetworkNodeState annotation `sriovnetwork.openshift.io/desired-state`
-and write the `sriovnetwork.openshift.io/current-state` annotation in the SriovNetworkNodeState.
+Drain controller will watch for Node annotation, `sriovnetwork.clastix.io/state` 
+and SriovNetworkNodeState annotation `sriovnetwork.clastix.io/desired-state`
+and write the `sriovnetwork.clastix.io/current-state` annotation in the SriovNetworkNodeState.
 
-Config Daemon will read SriovNetworkNodeState annotation `sriovnetwork.openshift.io/current-state` and write both
-Node annotation, `sriovnetwork.openshift.io/state` and SriovNetworkNodeState annotation `sriovnetwork.openshift.io/desired-state`.
+Config Daemon will read SriovNetworkNodeState annotation `sriovnetwork.clastix.io/current-state` and write both
+Node annotation, `sriovnetwork.clastix.io/state` and SriovNetworkNodeState annotation `sriovnetwork.clastix.io/desired-state`.
 
 *NOTE:* In the future we are going to drop the node annotation and only use the SriovNetworkNodeState
 
@@ -64,26 +64,24 @@ Node annotation, `sriovnetwork.openshift.io/state` and SriovNetworkNodeState ann
 
 Draining procedure:
 
-1. config daemon mark the node as `Drain_Required` or `Reboot_Required` by adding that to both the Node annotation, `sriovnetwork.openshift.io/state`
-   and SriovNetworkNodeState annotation `sriovnetwork.openshift.io/desired-state`
+1. config daemon mark the node as `Drain_Required` or `Reboot_Required` by adding that to both the Node annotation, `sriovnetwork.clastix.io/state`
+   and SriovNetworkNodeState annotation `sriovnetwork.clastix.io/desired-state`
 2. operator drain controller reconcile loop find the node SriovNetworkPoolConfig
    1. if number of `Draining` nodes is great or equal to the `MaxUnavailable` the operator will re-queue the request
    2. if number of `Draining` nodes is lower than the `MaxUnavailable` the operator will start the draining process
-   and annotate the SriovNetworkNodeState annotation `sriovnetwork.openshift.io/current-state` with `Draining`
-5. on Openshift platform we will pause the machine config pool related to the node
-6. the operator will start the drain process
+   and annotate the SriovNetworkNodeState annotation `sriovnetwork.clastix.io/current-state` with `Draining`
+3. the operator will start the drain process
    1. if `Drain_Required` the operator will remove ONLY pods used sriov devices
    2. if `Reboot_Required` the operator will remove ALL the pods on the system
-9. operator moves the `sriovnetwork.openshift.io/current-state` annotation to `DrainComplete`
-10. daemon will continue to the configuration when it's done it will move back both `sriovnetwork.openshift.io/state` 
-annotation on Node and `sriovnetwork.openshift.io/desired-state` on SriovNetworkNodeState to `Idle`
-11. operator runs the complete drain to remove the cordon and mark the `sriovnetwork.openshift.io/current-state` annotation to `Idle`
+4. operator moves the `sriovnetwork.clastix.io/current-state` annotation to `DrainComplete`
+5. daemon will continue to the configuration when it's done it will move back both `sriovnetwork.clastix.io/state` 
+annotation on Node and `sriovnetwork.clastix.io/desired-state` on SriovNetworkNodeState to `Idle`
+6. operator runs the complete drain to remove the cordon and mark the `sriovnetwork.clastix.io/current-state` annotation to `Idle`
 
 ### API Extensions
 
 #### Extend existing CR SriovNetworkPoolConfig
-SriovNetworkPoolConfig is used only for OpenShift to provide configuration for
-OVS Hardware Offloading. We can extend it to add configuration for the drain
+SriovNetworkPoolConfig provides configuration for OVS Hardware Offloading. We can extend it to add configuration for the drain
 pool. E.g.:
 
 ```golang
@@ -124,8 +122,7 @@ spec:
         operator: "Exists"
 ```
 
-Once this change will be implemented `SriovNetworkPoolConfig` configuration will be applied both to vanilla Kubernetes
-and OpenShift clusters.
+Once this change will be implemented `SriovNetworkPoolConfig` configuration will be applied to Kubernetes clusters.
 
 ### Implementation Constraints
 
@@ -135,7 +132,7 @@ to a virtual default pool with `maxUnavailable` of 1.
 _*Note:*_ if you create a pool with empty selector it will match all the nodes, and you can not have another pool.
 
 ### Upgrade & Downgrade considerations
-After operator upgrade we have to support `sriovnetwork.openshift.io/state` node annotation and `sriovnetwork.openshift.io/desired-state`
+After operator upgrade we have to support `sriovnetwork.clastix.io/state` node annotation and `sriovnetwork.clastix.io/desired-state`
 annotation in the `sriovNetworkNodeState`. in the future we are going to migrate to only using the annotation in the `sriovNetworkNodeState`
 
 There is no change in upgrade from the user point of view.
@@ -148,7 +145,7 @@ _*Note:*_ no node should be in `Draining` or `MCP_Paused` state in the node anno
 We can extend SriovOperatorConfig CRD to include drain pools configuration. E.g.:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
 name: default
@@ -186,7 +183,7 @@ configuration is node-specific.
 Add new `DrainConfiguration`CRD with fields mentioned in previous options.
 We can extend SriovOperatorConfig CRD to include drain pools configuration. E.g.:
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovDrainConfig
 metadata:
   name: default

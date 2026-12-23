@@ -2,16 +2,13 @@ package drain
 
 import (
 	"context"
-	stderrors "errors"
 	"fmt"
-	"os"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/go-logr/logr"
-	"go.uber.org/mock/gomock"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	resourceapi "k8s.io/api/resource/v1"
@@ -32,17 +29,14 @@ import (
 	sriovnetworkv1 "github.com/k8snetworkplumbingwg/sriov-network-operator/api/v1"
 	constants "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	snolog "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/log"
-	orchestratorMock "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator/mock"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
 )
 
 var (
-	cancel           context.CancelFunc
-	ctx              context.Context
-	drn              DrainInterface
-	t                FullGinkgoTInterface
-	mockCtrl         *gomock.Controller
-	mockOrchestrator *orchestratorMock.MockInterface
+	cancel context.CancelFunc
+	ctx    context.Context
+	drn    DrainInterface
+	t      FullGinkgoTInterface
 )
 
 var _ = Describe("Drainer", Ordered, func() {
@@ -60,12 +54,6 @@ var _ = Describe("Drainer", Ordered, func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		snolog.SetLogLevel(2)
-		// Check if the environment variable CLUSTER_TYPE is set
-		if clusterType, ok := os.LookupEnv("CLUSTER_TYPE"); ok && constants.ClusterType(clusterType) == constants.ClusterTypeOpenshift {
-			vars.ClusterType = constants.ClusterTypeOpenshift
-		} else {
-			vars.ClusterType = constants.ClusterTypeKubernetes
-		}
 	})
 
 	BeforeEach(func() {
@@ -73,19 +61,9 @@ var _ = Describe("Drainer", Ordered, func() {
 		ctx = context.WithValue(ctx, constants.LoggerContextKey, log.FromContext(ctx))
 
 		t = GinkgoT()
-		mockCtrl = gomock.NewController(t)
-		mockOrchestrator = orchestratorMock.NewMockInterface(mockCtrl)
-
-		mockOrchestrator.EXPECT().ClusterType().DoAndReturn(func() constants.ClusterType {
-			if vars.ClusterType == constants.ClusterTypeOpenshift {
-				return constants.ClusterTypeOpenshift
-			}
-			return constants.ClusterTypeKubernetes
-		}).AnyTimes()
-
 		// new drainer
 		var err error
-		drn, err = NewDrainer(mockOrchestrator)
+		drn, err = NewDrainer()
 		Expect(err).ToNot(HaveOccurred())
 	})
 
@@ -103,35 +81,6 @@ var _ = Describe("Drainer", Ordered, func() {
 	})
 
 	Context("DrainNode", func() {
-		It("should failed if the platform is not able to drain", func() {
-			n, _ := createNode("node0")
-			mockOrchestrator.EXPECT().BeforeDrainNode(ctx, n).Return(false, fmt.Errorf("failed"))
-
-			completed, err := drn.DrainNode(ctx, n, false, false, DrainErrorNoop)
-			Expect(err).To(HaveOccurred())
-			Expect(completed).To(BeFalse())
-		})
-
-		It("should call the error callback when BeforeDrainNode fails", func() {
-			n, _ := createNode("node0")
-			expectedErr := fmt.Errorf("orchestrator failed")
-			mockOrchestrator.EXPECT().BeforeDrainNode(ctx, n).Return(false, expectedErr)
-
-			var callbackCalled bool
-			var callbackErr error
-			onError := func(err error) {
-				callbackCalled = true
-				callbackErr = err
-			}
-
-			completed, err := drn.DrainNode(ctx, n, false, false, onError)
-			Expect(err).To(HaveOccurred())
-			Expect(completed).To(BeFalse())
-			Expect(callbackCalled).To(BeTrue())
-			Expect(stderrors.Is(callbackErr, expectedErr)).To(BeTrue())
-			Expect(callbackErr.Error()).To(ContainSubstring("BeforeDrainNode"))
-		})
-
 		It("should call the error callback when cordon fails", func() {
 			n, _ := createNode("node0")
 			nCopy := n.DeepCopy()
@@ -142,8 +91,6 @@ var _ = Describe("Drainer", Ordered, func() {
 				DrainTimeOut = originalDrainTimeOut
 			}()
 
-			mockOrchestrator.EXPECT().BeforeDrainNode(ctx, nCopy).Return(true, nil)
-
 			var callbackCalled bool
 			onError := func(err error) {
 				callbackCalled = true
@@ -152,15 +99,6 @@ var _ = Describe("Drainer", Ordered, func() {
 			_, err := drn.DrainNode(ctx, nCopy, false, false, onError)
 			Expect(err).To(HaveOccurred())
 			Expect(callbackCalled).To(BeTrue())
-		})
-
-		It("should return not completed base on OpenshiftBeforeDrainNode call", func() {
-			n, _ := createNode("node0")
-			mockOrchestrator.EXPECT().BeforeDrainNode(ctx, n).Return(false, nil)
-
-			completed, err := drn.DrainNode(ctx, n, false, false, DrainErrorNoop)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(completed).To(BeFalse())
 		})
 
 		It("should return error if not able to cordon the node", func() {
@@ -173,15 +111,12 @@ var _ = Describe("Drainer", Ordered, func() {
 				DrainTimeOut = originalDrainTimeOut
 			}()
 
-			mockOrchestrator.EXPECT().BeforeDrainNode(ctx, nCopy).Return(true, nil)
-
 			_, err := drn.DrainNode(ctx, nCopy, false, false, DrainErrorNoop)
 			Expect(err).To(HaveOccurred())
 		})
 
 		It("should return error if not able to drain the node", func() {
 			n, _ := createNode("node0")
-			mockOrchestrator.EXPECT().BeforeDrainNode(ctx, n).Return(true, nil)
 			createPodWithFinalizerOnNode(ctx, "test-node-0", "node0")
 			originalDrainTimeOut := DrainTimeOut
 			DrainTimeOut = 3 * time.Second
@@ -274,7 +209,6 @@ var _ = Describe("Drainer", Ordered, func() {
 				originalTimeout := DrainTimeOut
 				DrainTimeOut = time.Second
 				DeferCleanup(func() { DrainTimeOut = originalTimeout })
-				mockOrchestrator.EXPECT().BeforeDrainNode(ctx, n).Return(true, nil)
 				completed, err := drn.DrainNode(ctx, n, false, false, DrainErrorNoop)
 				if !wantDrain {
 					Expect(err).NotTo(HaveOccurred())
@@ -295,7 +229,6 @@ var _ = Describe("Drainer", Ordered, func() {
 				Expect(k8sClient.Update(ctx, pod)).To(Succeed())
 				Expect(k8sClient.Delete(ctx, pod, &client.DeleteOptions{GracePeriodSeconds: ptr.To[int64](0)})).To(SatisfyAny(Succeed(), WithTransform(errors.IsNotFound, BeTrue())))
 				Expect(errors.IsNotFound(k8sClient.Get(ctx, key, &corev1.Pod{}))).To(BeTrue())
-				mockOrchestrator.EXPECT().BeforeDrainNode(ctx, n).Return(true, nil)
 				completed, err = drn.DrainNode(ctx, n, false, false, DrainErrorNoop)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(completed).To(BeTrue())
@@ -317,7 +250,6 @@ var _ = Describe("Drainer", Ordered, func() {
 			n.Status.Capacity = resources
 			err := k8sClient.Status().Update(ctx, n)
 			Expect(err).ToNot(HaveOccurred())
-			mockOrchestrator.EXPECT().BeforeDrainNode(ctx, n).Return(true, nil)
 			createPodOnNode(ctx, "regular-pod", "node1")
 			createPodWithSriovDeviceOnNode(ctx, "sriov-pod", "node1")
 
@@ -377,21 +309,9 @@ var _ = Describe("Drainer", Ordered, func() {
 			Expect(completed).To(BeFalse())
 		})
 
-		It("should return error if OpenshiftAfterCompleteDrainNode failed", func() {
-			n, _ := createNode("node0")
-			n.Spec.Unschedulable = true
-			mockOrchestrator.EXPECT().AfterCompleteDrainNode(ctx, n).Return(false, fmt.Errorf("test"))
-
-			completed, err := drn.CompleteDrainNode(ctx, n)
-			Expect(err).To(HaveOccurred())
-			Expect(completed).To(BeFalse())
-		})
-
 		It("should return completed", func() {
 			n, _ := createNode("node0")
 			n.Spec.Unschedulable = true
-			mockOrchestrator.EXPECT().AfterCompleteDrainNode(ctx, n).Return(true, nil)
-
 			completed, err := drn.CompleteDrainNode(ctx, n)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(completed).To(BeTrue())
@@ -404,8 +324,7 @@ func createNode(nodeName string) (*corev1.Node, *sriovnetworkv1.SriovNetworkNode
 		ObjectMeta: metav1.ObjectMeta{
 			Name: nodeName,
 			Annotations: map[string]string{
-				constants.NodeDrainAnnotation:                     constants.DrainIdle,
-				"machineconfiguration.openshift.io/desiredConfig": "worker-1",
+				constants.NodeDrainAnnotation: constants.DrainIdle,
 			},
 			Labels: map[string]string{
 				"test": "",

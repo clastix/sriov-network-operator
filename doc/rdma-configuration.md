@@ -26,7 +26,7 @@ RDMA with SR-IOV requires coordination between multiple components:
 
 ### Software Requirements
 
-- Kubernetes 1.30+ or OpenShift 4.16+
+- Kubernetes 1.30+
 - SR-IOV Network Operator installed
 - RDMA drivers and libraries on nodes
 - RDMA CNI plugin (included with operator)
@@ -64,7 +64,7 @@ The RDMA subsystem can operate in two modes:
 Set the RDMA mode using SriovNetworkPoolConfig:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkPoolConfig
 metadata:
   name: rdma-workers
@@ -85,7 +85,7 @@ spec:
 Configure hardware with RDMA support:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: rdma-policy
@@ -109,7 +109,7 @@ spec:
 Define network with RDMA CNI plugin:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: rdma-network
@@ -151,10 +151,10 @@ spec:
         add: ["IPC_LOCK"]
     resources:
       requests:
-        openshift.io/rdma_exclusive_device: "1"
+        clastix.io/rdma_exclusive_device: "1"
         memory: "1Gi"
       limits:
-        openshift.io/rdma_exclusive_device: "1"
+        clastix.io/rdma_exclusive_device: "1"
         memory: "1Gi"
 ```
 
@@ -172,7 +172,7 @@ kubectl exec -it <pod-name> -- rdma link show
 kubectl exec -it <pod-name> -- cat /sys/class/infiniband/mlx5_0/ports/1/counters/*
 
 # Check RDMA resource allocation
-kubectl describe node <node-name> | grep openshift.io/rdma_exclusive_device
+kubectl describe node <node-name> | grep clastix.io/rdma_exclusive_device
 ```
 
 ## Troubleshooting

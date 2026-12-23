@@ -8,13 +8,11 @@ import (
 	sriovnetworkv1 "github.com/k8snetworkplumbingwg/sriov-network-operator/api/v1"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/helper"
-	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator"
 	plugin "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/plugins"
 	genericplugin "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/plugins/generic"
 	intelplugin "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/plugins/intel"
 	k8splugin "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/plugins/k8s"
 	mellanoxplugin "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/plugins/mellanox"
-	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
 )
 
 // VendorPluginMap maps PCI vendor IDs to their corresponding plugin constructor functions.
@@ -64,22 +62,14 @@ func (bm *Baremetal) DiscoverBridges() (sriovnetworkv1.Bridges, error) {
 
 // GetVendorPlugins loads and returns the appropriate plugins for the baremetal platform.
 // Returns the generic plugin as the main plugin, and vendor-specific plugins (Intel, Mellanox)
-// plus the k8s plugin (for Kubernetes clusters) as additional plugins.
+// plus the k8s plugin as additional plugins.
 func (bm *Baremetal) GetVendorPlugins(ns *sriovnetworkv1.SriovNetworkNodeState) (plugin.VendorPlugin, []plugin.VendorPlugin, error) {
 	additionalPlugins, err := bm.loadVendorPlugins(ns)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	clusterOrchestrator, err := orchestrator.New(vars.ClusterType)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if clusterOrchestrator.ClusterType() == consts.ClusterTypeKubernetes {
-		k8sPlugin := k8splugin.NewK8sPlugin(bm.hostHelpers)
-		additionalPlugins = append(additionalPlugins, k8sPlugin)
-	}
+	additionalPlugins = append(additionalPlugins, k8splugin.NewK8sPlugin(bm.hostHelpers))
 
 	genericPlugin, err := genericplugin.NewGenericPlugin(bm.hostHelpers)
 	if err != nil {

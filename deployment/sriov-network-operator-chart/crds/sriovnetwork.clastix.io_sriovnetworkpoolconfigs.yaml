@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
-  name: sriovnetworkpoolconfigs.sriovnetwork.openshift.io
+  name: sriovnetworkpoolconfigs.sriovnetwork.clastix.io
 spec:
-  group: sriovnetwork.openshift.io
+  group: sriovnetwork.clastix.io
   names:
     kind: SriovNetworkPoolConfig
     listKind: SriovNetworkPoolConfigList
@@ -119,10 +119,7 @@ spec:
                   name:
                     description: |-
                       Name is mandatory and must be unique.
-                      On Kubernetes:
-                      Name is the name of OvsHardwareOffloadConfig
-                      On OpenShift:
-                      Name is the name of MachineConfigPool to be enabled with OVS hardware offload
+                      It is the name of the OvsHardwareOffloadConfig.
                     type: string
                   otherConfig:
                     additionalProperties:
@@ -208,13 +205,13 @@ spec:
               matchedNodeCount:
                 description: |-
                   MatchedNodeCount counts managed nodes targeted by a regular pool.
-                  Nil means unknown or not applicable to a hardware offload MachineConfig pool.
+                  Nil means unknown.
                 format: int32
                 type: integer
               readyNodeCount:
                 description: |-
                   ReadyNodeCount counts matched nodes where a regular pool is effective.
-                  Nil means unknown or not applicable to a hardware offload MachineConfig pool.
+                  Nil means unknown.
                 format: int32
                 type: integer
             type: object

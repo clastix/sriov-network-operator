@@ -4,7 +4,7 @@
   "metadata": {
     "annotations": {
       "k8s.v1.cni.cncf.io/resourceName": "/testresource",
-      "sriovnetwork.openshift.io/owner-ref": "SriovNetwork.sriovnetwork.openshift.io/ns/test"
+      "sriovnetwork.clastix.io/owner-ref": "SriovNetwork.sriovnetwork.clastix.io/ns/test"
     },
     "name": "test",
     "namespace": "testnamespace"

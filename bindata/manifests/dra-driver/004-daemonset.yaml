@@ -7,7 +7,6 @@ metadata:
   annotations:
     kubernetes.io/description: |
       This DaemonSet launches the SR-IOV DRA (Dynamic Resource Allocation) driver on each node.
-    release.openshift.io/version: "{{.ReleaseVersion}}"
 spec:
   selector:
     matchLabels:
@@ -22,9 +21,6 @@ spec:
         app: sriov-dra-driver
         component: network
         type: infra
-        openshift.io/component: network
-      annotations:
-        openshift.io/required-scc: privileged
     spec:
       hostNetwork: true
       nodeSelector:

@@ -1,6 +1,7 @@
 FROM --platform=$BUILDPLATFORM golang:1.26 AS builder
 ARG TARGETOS
 ARG TARGETARCH
+ARG VERSION_OVERRIDE
 WORKDIR /go/src/github.com/k8snetworkplumbingwg/sriov-network-operator
 COPY . .
 RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} make _build-manager BIN_PATH=build/_output/cmd && \

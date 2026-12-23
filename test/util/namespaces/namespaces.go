@@ -22,10 +22,9 @@ import (
 const Test = "sriov-conformance-testing"
 
 var inhibitSecurityAdmissionLabels = map[string]string{
-	"pod-security.kubernetes.io/audit":               "privileged",
-	"pod-security.kubernetes.io/enforce":             "privileged",
-	"pod-security.kubernetes.io/warn":                "privileged",
-	"security.openshift.io/scc.podSecurityLabelSync": "false",
+	"pod-security.kubernetes.io/audit":   "privileged",
+	"pod-security.kubernetes.io/enforce": "privileged",
+	"pod-security.kubernetes.io/warn":    "privileged",
 }
 
 // WaitForDeletion waits until the namespace will be removed from the cluster

@@ -72,26 +72,24 @@ Check controller-runtime's go.mod file
 
 As a result, we can determine the versions of the k8s dependencies in the operator's go.mod.
 
-## Build an custom image
+## Build and push images
 
-To build the SR-IOV network operator container image:
+Log in to the registry once, with a token that has the `write:packages` scope:
 
-    ```bash
-    make image
+    docker login ghcr.io
 
-If you want to build another image (e.g. webhook or config-daemon), you'll need to do
-the following:
+Then build or push the operator, config daemon and webhook images:
 
-    ```bash
-    export DOCKERFILE=Dockerfile.sriov-network-config-daemon
-    export APP_NAME=sriov-network-config-daemon
-    make image
+    make image VERSION=v0.1.0-rc1   # build only
+    make push VERSION=v0.1.0-rc1    # build and push to ghcr.io/clastix
+    make chart VERSION=v0.1.0-rc1   # package and push the Helm chart
 
-    export DOCKERFILE=Dockerfile.webhook
-    export APP_NAME=sriov-network-webhook
-    make image
+Without `VERSION`, images are tagged with the latest git tag, or with the short commit if there is none.
+The chart needs a semantic version. Set `CONTAINER_REPOSITORY` and `CHART_REPOSITORY` to push somewhere else.
 
-Then you'll need to push the image to a registry using e.g. `buildah push`.
+`make release VERSION=v0.1.0-rc1` runs lint and tests, pushes the images and the chart, then creates and pushes
+the git tag. It needs a clean working tree.
+
 Before deploying the Operator, you want to export these variables to use that custom image:
 
     ```bash

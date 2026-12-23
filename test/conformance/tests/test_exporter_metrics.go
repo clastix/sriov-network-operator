@@ -52,10 +52,6 @@ var _ = Describe("[sriov] Metrics Exporter", Ordered, ContinueOnFailure, func() 
 		By("Enabling `metricsExporter` feature flag")
 		setFeatureFlag("metricsExporter", true)
 
-		By("Adding monitoring label to " + operatorNamespace)
-		err = namespaces.AddLabel(clients, context.Background(), operatorNamespace, "openshift.io/cluster-monitoring", "true")
-		Expect(err).ToNot(HaveOccurred())
-
 		WaitForSRIOVStable()
 
 		sriovInfos, err := cluster.DiscoverSriov(clients, operatorNamespace)
@@ -172,7 +168,7 @@ var _ = Describe("[sriov] Metrics Exporter", Ordered, ContinueOnFailure, func() 
 				g.Expect(samples[0].Metric).To(And(
 					HaveKey(model.LabelName("pciAddr")),
 					HaveKeyWithValue(model.LabelName("node"), model.LabelValue(pod.Spec.NodeName)),
-					HaveKeyWithValue(model.LabelName("dev_type"), model.LabelValue("openshift.io/metricsResource")),
+					HaveKeyWithValue(model.LabelName("dev_type"), model.LabelValue("clastix.io/metricsResource")),
 					HaveKeyWithValue(model.LabelName("namespace"), model.LabelValue(pod.Namespace)),
 					HaveKeyWithValue(model.LabelName("pod"), model.LabelValue(pod.Name)),
 				))

@@ -25,8 +25,6 @@ import (
 	// to ensure that exec-entrypoint and run can make use of them.
 	sriovdrav1alpha1 "github.com/k8snetworkplumbingwg/dra-driver-sriov/pkg/api/sriovdra/v1alpha1"
 	netattdefv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
-	openshiftconfigv1 "github.com/openshift/api/config/v1"
-	mcfgv1 "github.com/openshift/api/machineconfiguration/v1"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -51,7 +49,6 @@ import (
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/controllers"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	snolog "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/log"
-	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/status"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/utils"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
@@ -71,8 +68,6 @@ func init() {
 	// Register DRA driver types for SriovResourcePolicy and DeviceAttributes CRs
 	utilruntime.Must(sriovdrav1alpha1.AddToScheme(scheme))
 	utilruntime.Must(netattdefv1.AddToScheme(scheme))
-	utilruntime.Must(mcfgv1.AddToScheme(scheme))
-	utilruntime.Must(openshiftconfigv1.AddToScheme(scheme))
 	//+kubebuilder:scaffold:scheme
 }
 
@@ -157,12 +152,6 @@ func main() {
 	vars.Config = restConfig
 	vars.Scheme = mgrGlobal.GetScheme()
 
-	orch, err := orchestrator.New(vars.ClusterType)
-	if err != nil {
-		setupLog.Error(err, "couldn't create orchestrator")
-		os.Exit(1)
-	}
-
 	// Create status patcher for network controllers using Server-Side Apply
 	globalStatusPatcher := status.NewPatcher(mgrGlobal.GetClient(), mgrGlobal.GetEventRecorder(consts.SriovNetworkOperatorIdentifier), mgrGlobal.GetScheme(), consts.SriovNetworkOperatorIdentifier)
 	namespacedStatusPatcher := status.NewPatcher(mgr.GetClient(), mgr.GetEventRecorder(consts.SriovNetworkOperatorIdentifier), mgr.GetScheme(), consts.SriovNetworkOperatorIdentifier)
@@ -207,25 +196,15 @@ func main() {
 		os.Exit(1)
 	}
 	if err = (&controllers.SriovOperatorConfigReconciler{
-		Client:            mgr.GetClient(),
-		Scheme:            mgr.GetScheme(),
-		Orchestrator:      orch,
-		StatusPatcher:     namespacedStatusPatcher,
-		UncachedAPIReader: mgr.GetAPIReader(),
+		Client:        mgr.GetClient(),
+		Scheme:        mgr.GetScheme(),
+		StatusPatcher: namespacedStatusPatcher,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "SriovOperatorConfig")
 		os.Exit(1)
 	}
-	if err = (&controllers.SriovNetworkPoolConfigReconciler{
-		Client:       mgr.GetClient(),
-		Scheme:       mgr.GetScheme(),
-		Orchestrator: orch,
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "SriovNetworkPoolConfig")
-		os.Exit(1)
-	}
 
-	if err := setupDrainController(mgr, restConfig, orch, mgr.GetScheme()); err != nil {
+	if err := setupDrainController(mgr, restConfig, mgr.GetScheme()); err != nil {
 		setupLog.Error(err, "unable to setup drain controller")
 		os.Exit(1)
 	}
@@ -288,8 +267,7 @@ func main() {
 	}
 }
 
-func setupDrainController(mgr ctrl.Manager, restConfig *rest.Config,
-	orch orchestrator.Interface, scheme *runtime.Scheme) error {
+func setupDrainController(mgr ctrl.Manager, restConfig *rest.Config, scheme *runtime.Scheme) error {
 	if vars.UseExternalDrainer {
 		// even though UseExternalDrainer is set, we are keeping internal drain controller for handling
 		// use-cases when there are existing nodes under drain_required state, which won't be handled
@@ -304,7 +282,6 @@ func setupDrainController(mgr ctrl.Manager, restConfig *rest.Config,
 			DisableFor: []client.Object{
 				&sriovnetworkv1.SriovNetworkNodeState{},
 				&corev1.Node{},
-				&mcfgv1.MachineConfigPool{},
 			},
 		},
 	})
@@ -324,7 +301,6 @@ func setupDrainController(mgr ctrl.Manager, restConfig *rest.Config,
 		drainKClient,
 		mgr.GetScheme(),
 		mgr.GetEventRecorder("SR-IOV operator"),
-		orch,
 		drainStatusPatcher)
 	if err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "DrainReconcile")

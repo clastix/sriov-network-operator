@@ -4,7 +4,7 @@ The `SriovNetworkNodeState` Custom Resource represents the current SR-IOV config
 
 ## Resource Overview
 
-- **API Version**: `sriovnetwork.openshift.io/v1`
+- **API Version**: `sriovnetwork.clastix.io/v1`
 - **Kind**: `SriovNetworkNodeState`
 - **Scope**: Namespaced (typically `sriov-network-operator`)
 - **Access**: Read-only for users
@@ -267,9 +267,9 @@ The operator uses several annotations for state tracking:
 
 | Annotation | Purpose |
 |------------|---------|
-| `sriovnetwork.openshift.io/desired-state` | Hash of desired configuration |
-| `sriovnetwork.openshift.io/current-state` | Hash of current configuration |
-| `sriovnetwork.openshift.io/last-network-namespace` | Last seen network namespace |
+| `sriovnetwork.clastix.io/desired-state` | Hash of desired configuration |
+| `sriovnetwork.clastix.io/current-state` | Hash of current configuration |
+| `sriovnetwork.clastix.io/last-network-namespace` | Last seen network namespace |
 
 ## Troubleshooting
 
@@ -297,7 +297,7 @@ kubectl get nodes -o name | xargs -I {} kubectl get sriovnetworknodestate {} -n 
 
 # Compare desired vs current state annotations
 kubectl get sriovnetworknodestate <node-name> -n sriov-network-operator \
-  -o jsonpath='{.metadata.annotations.sriovnetwork\.openshift\.io/desired-state}{"\n"}{.metadata.annotations.sriovnetwork\.openshift\.io/current-state}'
+  -o jsonpath='{.metadata.annotations.sriovnetwork\.clastix\.io/desired-state}{"\n"}{.metadata.annotations.sriovnetwork\.clastix\.io/current-state}'
 
 # Check for configuration drift
 kubectl get sriovnetworknodestate <node-name> -n sriov-network-operator \

@@ -90,7 +90,7 @@ on the node. the SR-IOV Network config daemon will continue to reconcile until t
 
 #### Policy Example:
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: sriov-nic-1
@@ -114,7 +114,7 @@ For example nmstate will create 10 vfs, but will only consume VF 0 and 4 in its 
 In this case we allocate all the virtual functions from the PF
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: sriov-nic-2

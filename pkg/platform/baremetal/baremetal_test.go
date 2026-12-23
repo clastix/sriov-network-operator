@@ -86,19 +86,9 @@ var _ = Describe("Baremetal", func() {
 
 		Context("kubernetes", func() {
 			BeforeEach(func() {
-				// Set cluster type to kubernetes for this context
-				vars.ClusterType = consts.ClusterTypeKubernetes
-				// Use DeferCleanup to reset the global variable after the tests in this context run
-				DeferCleanup(func() {
-					vars.ClusterType = "" // Reset to default
-				})
-
 				hostHelper.EXPECT().ReadServiceManifestFile(gomock.Any()).Return(&hosttypes.Service{Name: "test"}, nil).AnyTimes()
 				hostHelper.EXPECT().ReadOvsServiceInjectionManifestFile(gomock.Any(), gomock.Any()).Return(&hosttypes.Service{Name: "test"}, nil).AnyTimes()
 
-				// Assuming default cluster type is Kubernetes for these tests
-				// In a real-world scenario, you might need to mock orchestrator.New()
-				// or set environment variables if it relies on them.
 				ns = &sriovnetworkv1.SriovNetworkNodeState{
 					Status: sriovnetworkv1.SriovNetworkNodeStateStatus{
 						Interfaces: []sriovnetworkv1.InterfaceExt{
@@ -155,43 +145,6 @@ var _ = Describe("Baremetal", func() {
 				_, _, err := bm.GetVendorPlugins(ns)
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(ContainSubstring("intel plugin load failure"))
-			})
-		})
-		Context("Openshift", func() {
-			BeforeEach(func() {
-				// Set cluster type to Openshift for this context
-				vars.ClusterType = consts.ClusterTypeOpenshift
-				// Use DeferCleanup to reset the global variable after the tests in this context run
-				DeferCleanup(func() {
-					vars.ClusterType = "" // Reset to default
-				})
-
-				// Set up the same node state as the kubernetes tests
-				ns = &sriovnetworkv1.SriovNetworkNodeState{
-					Status: sriovnetworkv1.SriovNetworkNodeStateStatus{
-						Interfaces: []sriovnetworkv1.InterfaceExt{
-							{Vendor: "8086", PciAddress: "0000:01:00.0"}, // Intel
-							{Vendor: "15b3", PciAddress: "0000:02:00.0"}, // Mellanox
-						},
-					},
-				}
-			})
-
-			It("should load generic and vendor plugins, but not the k8s plugin", func() {
-				mainPlugin, addPlugins, err := bm.GetVendorPlugins(ns)
-
-				Expect(err).NotTo(HaveOccurred())
-				Expect(mainPlugin.Name()).To(Equal("generic"))
-
-				// Expect 2 additional plugins: intel, mellanox. k8s_plugin should NOT be loaded.
-				Expect(addPlugins).To(HaveLen(2))
-
-				pluginNames := []string{}
-				for _, p := range addPlugins {
-					pluginNames = append(pluginNames, p.Name())
-				}
-				Expect(pluginNames).To(ContainElements("intel", "mellanox"))
-				Expect(pluginNames).NotTo(ContainElement("k8s"))
 			})
 		})
 	})

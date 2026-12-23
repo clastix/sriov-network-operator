@@ -17,7 +17,7 @@ var RestoreNodeDrainState bool
 func All() error {
 	operatorNamespace, found := os.LookupEnv("OPERATOR_NAMESPACE")
 	if !found {
-		operatorNamespace = "openshift-sriov-network-operator"
+		operatorNamespace = "sriov-network-operator"
 	}
 	clients := client.New("")
 	if clients == nil {

@@ -1,6 +1,6 @@
 ## E2E conformance test
 
-It's possible to use QEMU to test the SR-IOV operator on a virtual kubernetes/openshift cluster.
+It's possible to use QEMU to test the SR-IOV operator on a virtual kubernetes cluster.
 Using the IGB model network driver allow to create virtual functions on the virtual system
 
 ## How to test
@@ -19,8 +19,6 @@ uses kernel netdevices and does not use VFIO or unsafe no-IOMMU mode.
 * podman
 * make
 * go
-
-*Note:* For openshift you will also need a pull secret that you can download from the [Redhat Console](https://console.redhat.com/)
 
 ## Deploy the cluster
 
@@ -46,12 +44,10 @@ export KUBECONFIG=$HOME/.kcli/clusters/virtual/auth/kubeconfig
 
 It's possible to also configure the number of workers using `NUM_OF_WORKERS`.
 
-*NOTE:* For OCP then min number is 3 and for k8s is 2.
+*NOTE:* The minimum number is 2.
 
 To work on the operator you can change the code and rebuild the operator using
 `make redeploy-operator-virtual-cluster`.
-You need to tell the cluster type for ocp `CLUSTER_TYPE=openshift` and for k8s `CLUSTER_TYPE=kubernetes`
-
 ## Switchdev mock driver on Kubernetes
 
 The virtual runner clones the `main` branch of [switchdev-mock-driver](https://github.com/SchSeba/switchdev-mock-driver)
@@ -69,7 +65,7 @@ Run on the libvirt host; this deletes and recreates the named cluster:
 ```bash
 MOCK_SMARTNIC_REPO=https://github.com/SchSeba/switchdev-mock-driver.git \
 OVS_CNI_IMAGE=quay.io/schseba/ovs-cni-plugin:latest \
-CLUSTER_TYPE=kubernetes SKIP_DELETE=TRUE \
+SKIP_DELETE=TRUE \
 make test-e2e-conformance-virtual-k8s-cluster
 ```
 
@@ -89,7 +85,7 @@ Its Go architecture must match that controller; for an ARM64 controller:
 ```bash
 export OPERATOR_NAMESPACE=sriov-network-operator
 export KUBECONFIG=/home/vscode/kubeconfig/virt-cluster-k8s
-export GOARCH=arm64 GOOS=linux CLUSTER_TYPE=kubernetes
+export GOARCH=arm64 GOOS=linux
 export CLUSTER_HAS_EMULATED_PF=TRUE
 export SRIOV_NODE_AND_DEVICE_NAME_FILTER='^.*:sriovtest0$'
 SUITE=./test/conformance hack/run-e2e-conformance.sh
@@ -106,24 +102,3 @@ bidirectional ping, increasing offloaded IPv4 counters and TC `in_hw` packet
 statistics. It does not use mock debugfs or a driver-specific test branch.
 Trust, VLAN/QoS, IPv6 and jumbo-frame tests run on native igb.
 
-## Switchdev mock driver on OpenShift
-
-`make test-e2e-conformance-virtual-ocp-cluster` recreates the OCP cluster, builds
-the operator, deploys the mock driver and runs conformance. Each worker has
-management virtio, a native `igb` PF, the third NIC bound to `mock_smartnic_pf`,
-and an additional native `igb` PF. Explicit MACs identify the mock PF; regular
-tests use both native PFs and switchdev tests discover the mock separately.
-
-The runner uses the sibling `switchdev-mock-driver` checkout when present,
-otherwise clones its `main` branch. Set `MOCK_DRIVER_SOURCE` to use another
-checkout or `MOCK_SMARTNIC_REPO` to clone another HTTPS repository.
-The [OCP runner](../hack/run-e2e-conformance-virtual-ocp.sh) builds for the
-worker kernel in a privileged Podman pod using the cluster's Driver Toolkit.
-It pushes to the internal registry, caches the image on every worker, and
-applies a worker-only MachineConfig to load it before kubelet. RHCOS receives
-no development packages. Setup verifies switchdev, VFs and OVS connectivity,
-then restores zero VFs and legacy mode before operator deployment.
-
-`OVS_CNI_IMAGE` defaults to `quay.io/schseba/ovs-cni-plugin:latest` for the
-representor discovery fix; `LOCAL_OVS_CNI_IMAGE` can select a local image to
-push instead. `SKIP_TEST=TRUE` provisions without running conformance.

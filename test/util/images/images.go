@@ -6,23 +6,23 @@ import (
 )
 
 var (
-	registry      string
-	cnfTestsImage string
+	registry  string
+	testImage string
 )
 
 func init() {
 	registry = os.Getenv("IMAGE_REGISTRY")
 	if registry == "" {
-		registry = "quay.io/openshift-kni/"
+		registry = "ghcr.io/nicolaka/"
 	}
 
-	cnfTestsImage = os.Getenv("CNF_TESTS_IMAGE")
-	if cnfTestsImage == "" {
-		cnfTestsImage = "cnf-tests:4.7"
+	testImage = os.Getenv("TEST_IMAGE")
+	if testImage == "" {
+		testImage = "netshoot:v0.15"
 	}
 }
 
 // Test returns the test image to be used
 func Test() string {
-	return fmt.Sprintf("%s%s", registry, cnfTestsImage)
+	return fmt.Sprintf("%s%s", registry, testImage)
 }

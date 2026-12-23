@@ -7,7 +7,7 @@ This guide provides common deployment patterns and basic configuration examples 
 Before starting, ensure you have:
 
 - SR-IOV-capable hardware (see [supported hardware](supported-hardware.md))
-- Kubernetes/OpenShift cluster with SR-IOV Operator installed
+- Kubernetes cluster with SR-IOV Operator installed
 - Multus CNI deployed
 - Node Feature Discovery (NFD) for automatic hardware detection
 
@@ -39,7 +39,7 @@ kubectl describe sriovnetworknodestate <node-name> -n sriov-network-operator
 Configure Intel X710 NICs to create 4 VFs:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: intel-policy
@@ -62,7 +62,7 @@ spec:
 Define a network using the configured VFs:
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: intel-sriov-net
@@ -99,9 +99,9 @@ spec:
     command: ["sleep", "3600"]
     resources:
       requests:
-        openshift.io/intel_sriov_netdevice: "1"
+        clastix.io/intel_sriov_netdevice: "1"
       limits:
-        openshift.io/intel_sriov_netdevice: "1"
+        clastix.io/intel_sriov_netdevice: "1"
 ```
 
 ## Example 2: DPDK Workload with vfio-pci
@@ -111,7 +111,7 @@ For DPDK applications requiring userspace drivers:
 ### Node Policy for DPDK
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: dpdk-policy
@@ -132,7 +132,7 @@ spec:
 ### DPDK Network
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: dpdk-sriov-net
@@ -161,10 +161,10 @@ spec:
         add: ["IPC_LOCK", "SYS_RESOURCE"]
     resources:
       requests:
-        openshift.io/intel_sriov_dpdk: "1"
+        clastix.io/intel_sriov_dpdk: "1"
         hugepages-1Gi: "2Gi"
       limits:
-        openshift.io/intel_sriov_dpdk: "1"
+        clastix.io/intel_sriov_dpdk: "1"
         hugepages-1Gi: "2Gi"
     volumeMounts:
     - name: hugepages
@@ -180,7 +180,7 @@ spec:
 ### Mellanox Node Policy
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetworkNodePolicy
 metadata:
   name: mellanox-policy
@@ -202,7 +202,7 @@ spec:
 ### Mellanox Network
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: mellanox-sriov-net
@@ -225,7 +225,7 @@ Configure a pod with multiple SR-IOV interfaces:
 ### Additional Network
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: management-net
@@ -261,9 +261,9 @@ spec:
     command: ["sleep", "3600"]
     resources:
       requests:
-        openshift.io/intel_sriov_netdevice: "2"
+        clastix.io/intel_sriov_netdevice: "2"
       limits:
-        openshift.io/intel_sriov_netdevice: "2"
+        clastix.io/intel_sriov_netdevice: "2"
 ```
 
 ## Example 5: Namespace-Specific Networks
@@ -273,7 +273,7 @@ Create networks in specific namespaces via the operator namespace:
 ### Network in Custom Namespace
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovNetwork
 metadata:
   name: app-specific-net
@@ -304,9 +304,9 @@ spec:
     image: my-app:latest
     resources:
       requests:
-        openshift.io/intel_sriov_netdevice: "1"
+        clastix.io/intel_sriov_netdevice: "1"
       limits:
-        openshift.io/intel_sriov_netdevice: "1"
+        clastix.io/intel_sriov_netdevice: "1"
 ```
 
 ## Verification and Troubleshooting
@@ -362,11 +362,11 @@ spec:
       requests:
         cpu: "2"
         memory: "2Gi"
-        openshift.io/intel_sriov_netdevice: "1"
+        clastix.io/intel_sriov_netdevice: "1"
       limits:
         cpu: "2"
         memory: "2Gi"
-        openshift.io/intel_sriov_netdevice: "1"
+        clastix.io/intel_sriov_netdevice: "1"
 ```
 
 ### NUMA Topology

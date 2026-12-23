@@ -40,7 +40,6 @@ import (
 	sriovnetworkv1 "github.com/k8snetworkplumbingwg/sriov-network-operator/api/v1"
 	constants "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/drain"
-	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/status"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/utils"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
@@ -57,8 +56,8 @@ type DrainReconcile struct {
 }
 
 func NewDrainReconcileController(client client.Client, Scheme *runtime.Scheme, recorder events.EventRecorder,
-	orchestrator orchestrator.Interface, statusPatcher status.Interface) (*DrainReconcile, error) {
-	drainer, err := drain.NewDrainer(orchestrator)
+	statusPatcher status.Interface) (*DrainReconcile, error) {
+	drainer, err := drain.NewDrainer()
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +73,7 @@ func NewDrainReconcileController(client client.Client, Scheme *runtime.Scheme, r
 
 //+kubebuilder:rbac:groups=resource.k8s.io,resources=resourceclaims,verbs=get
 //+kubebuilder:rbac:groups="",resources=nodes,verbs=get;list;watch;update;patch
-//+kubebuilder:rbac:groups=sriovnetwork.openshift.io,resources=sriovnodestates,verbs=get;list;watch
+//+kubebuilder:rbac:groups=sriovnetwork.clastix.io,resources=sriovnodestates,verbs=get;list;watch
 //+kubebuilder:rbac:groups=core,resources=events,verbs=create;patch
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	ocpconfigapi "github.com/openshift/api/config/v1"
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -32,7 +31,6 @@ func init() {
 	newScheme := runtime.NewScheme()
 	utilruntime.Must(clientgoscheme.AddToScheme(newScheme))
 	utilruntime.Must(sriovnetworkv1.AddToScheme(newScheme))
-	utilruntime.Must(ocpconfigapi.AddToScheme(newScheme))
 
 	vars.Scheme = newScheme
 }

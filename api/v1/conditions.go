@@ -69,12 +69,9 @@ const (
 	ReasonConfigurationBlocked = "ConfigurationBlocked"
 
 	// Reasons for pool
-	ReasonPoolConfigReady           = "PoolConfigReady"
-	ReasonPoolConfigSyncFailed      = "PoolConfigSyncFailed"
-	ReasonPoolConflict              = "PoolConflict"
-	ReasonMachineConfigPoolNotFound = "MachineConfigPoolNotFound"
-	ReasonMachineConfigPoolUpdating = "MachineConfigPoolUpdating"
-	ReasonMachineConfigPoolDegraded = "MachineConfigPoolDegraded"
+	ReasonPoolConfigReady      = "PoolConfigReady"
+	ReasonPoolConfigSyncFailed = "PoolConfigSyncFailed"
+	ReasonPoolConflict         = "PoolConflict"
 
 	// Reasons for node
 	ReasonNoMatchingNodes      = "NoMatchingNodes"

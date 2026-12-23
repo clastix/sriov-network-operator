@@ -119,7 +119,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 				Expect(err).NotTo(HaveOccurred())
 				anno := netAttDef.GetAnnotations()
 
-				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + cr.Spec.ResourceName))
+				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + cr.Spec.ResourceName))
 				Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 
 				By("Delete the SriovNetwork Custom Resource")
@@ -206,7 +206,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 				Expect(err).NotTo(HaveOccurred())
 				anno := netAttDef.GetAnnotations()
 
-				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + new.Spec.ResourceName))
+				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + new.Spec.ResourceName))
 				Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 			},
 			Entry("with vlan and proto flag and ipam updated", sriovnets["test-4"], newsriovnets["new-0"]),
@@ -220,7 +220,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 				cr := sriovnetworkv1.SriovNetwork{
 					TypeMeta: metav1.TypeMeta{
 						Kind:       "SriovNetwork",
-						APIVersion: "sriovnetwork.openshift.io/v1",
+						APIVersion: "sriovnetwork.clastix.io/v1",
 					},
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "test-5",
@@ -252,7 +252,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 				err = util.WaitForNamespacedObject(netAttDef, k8sClient, ns, cr.GetName(), util.RetryInterval, util.Timeout)
 				Expect(err).NotTo(HaveOccurred())
 				anno := netAttDef.GetAnnotations()
-				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + cr.Spec.ResourceName))
+				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + cr.Spec.ResourceName))
 				Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 
 				found := &sriovnetworkv1.SriovNetwork{}
@@ -312,7 +312,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				anno := netAttDef.GetAnnotations()
-				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/" + cr.Spec.ResourceName))
+				Expect(anno["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/" + cr.Spec.ResourceName))
 				Expect(strings.TrimSpace(netAttDef.Spec.Config)).To(Equal(expect))
 			})
 		})
@@ -338,7 +338,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 				err = k8sClient.Get(ctx, types.NamespacedName{Name: cr.GetName(), Namespace: testNamespace}, network)
 				g.Expect(err).ToNot(HaveOccurred())
 				g.Expect(network.Annotations).To(HaveKeyWithValue("foo", "bar"))
-				g.Expect(network.Annotations).To(HaveKeyWithValue("operator.sriovnetwork.openshift.io/last-network-namespace", "default"))
+				g.Expect(network.Annotations).To(HaveKeyWithValue("operator.sriovnetwork.clastix.io/last-network-namespace", "default"))
 			}).
 				WithPolling(100 * time.Millisecond).
 				WithTimeout(5 * time.Second).
@@ -684,7 +684,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 					UID:        cr.UID,
 					Name:       cr.Name,
 				}
-				Expect(netAttDef.GetAnnotations()["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/resource_x"))
+				Expect(netAttDef.GetAnnotations()["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/resource_x"))
 
 				Expect(netAttDef.ObjectMeta.OwnerReferences).To(ContainElement(expectedOwnerReference))
 
@@ -700,7 +700,7 @@ var _ = Describe("SriovNetwork Controller", Ordered, func() {
 				Eventually(func(g Gomega) {
 					netAttDef = &netattdefv1.NetworkAttachmentDefinition{}
 					g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: cr.GetName(), Namespace: "ns-blue"}, netAttDef)).To(Succeed())
-					g.Expect(netAttDef.GetAnnotations()["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("openshift.io/resource_y"))
+					g.Expect(netAttDef.GetAnnotations()["k8s.v1.cni.cncf.io/resourceName"]).To(Equal("clastix.io/resource_y"))
 					g.Expect(netAttDef.ObjectMeta.OwnerReferences).To(ContainElement(expectedOwnerReference))
 				}).WithPolling(100 * time.Millisecond).WithTimeout(5 * time.Second).Should(Succeed())
 

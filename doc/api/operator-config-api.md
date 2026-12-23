@@ -4,7 +4,7 @@ The `SriovOperatorConfig` Custom Resource configures global settings for the SR-
 
 ## Resource Overview
 
-- **API Version**: `sriovnetwork.openshift.io/v1`
+- **API Version**: `sriovnetwork.clastix.io/v1`
 - **Kind**: `SriovOperatorConfig`
 - **Scope**: Namespaced (typically `sriov-network-operator`)
 - **Access**: Cluster Admin only
@@ -24,7 +24,7 @@ The `SriovOperatorConfig` resource allows administrators to:
 ### Basic Configuration
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default
@@ -201,7 +201,7 @@ In systemd mode:
 ### Basic Operator Configuration
 
 ```yaml
-apiVersion: sriovnetwork.openshift.io/v1
+apiVersion: sriovnetwork.clastix.io/v1
 kind: SriovOperatorConfig
 metadata:
   name: default

@@ -9,11 +9,9 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	configv1 "github.com/openshift/api/config/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	runtimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/test/util/discovery"
@@ -81,13 +79,7 @@ var _ = Describe("[sriov] TLS Configuration", Ordered, ContinueOnFailure, func()
 		WaitForSRIOVStable()
 	})
 
-	Context("Kubernetes cluster", func() {
-		BeforeAll(func() {
-			if isOpenShiftCluster() {
-				Skip("Kubernetes TLS tests are skipped on OpenShift clusters")
-			}
-		})
-
+	Context("operator environment variables", func() {
 		It("should propagate all TLS env vars to operand DaemonSets", func() {
 			By("Getting the operator deployment")
 			deploy := getOperatorDeployment()
@@ -155,104 +147,6 @@ var _ = Describe("[sriov] TLS Configuration", Ordered, ContinueOnFailure, func()
 			assertAllOperandsHaveTLSArgs(updatedCiphers, "VersionTLS13", curveNamesToNumericIDs("X25519,secp256r1"))
 		})
 	})
-
-	Context("OpenShift cluster", func() {
-		BeforeAll(func() {
-			if !isOpenShiftCluster() {
-				Skip("OpenShift TLS tests are skipped on Kubernetes clusters")
-			}
-		})
-
-		It("should NOT propagate TLS profile when tlsAdherence is unset or LegacyAdheringComponentsOnly", func() {
-			By("Saving the current APIServer state")
-			apiServer := getAPIServer()
-			originalProfile := apiServer.Spec.TLSSecurityProfile
-			originalAdherence := apiServer.Spec.TLSAdherence
-			DeferCleanup(func() {
-				By("Restoring original APIServer configuration")
-				restoreAPIServerConfig(originalProfile, originalAdherence)
-			})
-
-			By("Setting Intermediate TLS profile with LegacyAdheringComponentsOnly adherence")
-			setAPIServerConfig(&configv1.TLSSecurityProfile{
-				Type:         configv1.TLSProfileIntermediateType,
-				Intermediate: &configv1.IntermediateTLSProfile{},
-			}, configv1.TLSAdherencePolicyLegacyAdheringComponentsOnly)
-
-			By("Validating operands do NOT have TLS args from the cluster profile")
-			assertAllOperandsDoesNotHaveTLSArgs("--tls-cipher-suites=")
-		})
-
-		It("should propagate TLS profile when tlsAdherence is StrictAllComponents", func() {
-			if !isTLSAdherenceSupported() {
-				Skip("TLSAdherence feature gate is not enabled on this cluster")
-			}
-
-			By("Ensuring operator pod is ready before modifying APIServer")
-			waitForOperatorPodReady()
-
-			By("Saving the current APIServer state")
-			apiServer := getAPIServer()
-			originalProfile := apiServer.Spec.TLSSecurityProfile
-			originalAdherence := apiServer.Spec.TLSAdherence
-			DeferCleanup(func() {
-				By("Restoring original APIServer configuration")
-				restoreAPIServerConfig(originalProfile, originalAdherence)
-			})
-
-			By("Setting Intermediate TLS profile with StrictAllComponents adherence")
-			setAPIServerConfig(&configv1.TLSSecurityProfile{
-				Type:         configv1.TLSProfileIntermediateType,
-				Intermediate: &configv1.IntermediateTLSProfile{},
-			}, configv1.TLSAdherencePolicyStrictAllComponents)
-
-			intermediateSpec := configv1.TLSProfiles[configv1.TLSProfileIntermediateType]
-			expectedGroups := curveNamesToNumericIDs(strings.Join(tlsGroupsToStrings(intermediateSpec.Groups), ","))
-
-			By("Validating all operands have TLS args from the cluster profile")
-			assertAllOperandsHaveTLSArgs("", string(intermediateSpec.MinTLSVersion), expectedGroups)
-
-		})
-
-		It("should update operands when tlsAdherence changes from Legacy to Strict", func() {
-			if !isTLSAdherenceSupported() {
-				Skip("TLSAdherence feature gate is not enabled on this cluster")
-			}
-
-			By("Ensuring operator pod is ready before modifying APIServer")
-			waitForOperatorPodReady()
-
-			By("Saving the current APIServer state")
-			apiServer := getAPIServer()
-			originalProfile := apiServer.Spec.TLSSecurityProfile
-			originalAdherence := apiServer.Spec.TLSAdherence
-			DeferCleanup(func() {
-				By("Restoring original APIServer configuration")
-				restoreAPIServerConfig(originalProfile, originalAdherence)
-			})
-
-			By("Setting Intermediate TLS profile with LegacyAdheringComponentsOnly (operator should NOT honor)")
-			setAPIServerConfig(&configv1.TLSSecurityProfile{
-				Type:         configv1.TLSProfileIntermediateType,
-				Intermediate: &configv1.IntermediateTLSProfile{},
-			}, configv1.TLSAdherencePolicyLegacyAdheringComponentsOnly)
-
-			By("Validating operands do NOT have TLS args from the cluster profile")
-			assertAllOperandsDoesNotHaveTLSArgs("--tls-cipher-suites=")
-
-			By("Updating tlsAdherence to StrictAllComponents (operator should now honor)")
-			setAPIServerConfig(&configv1.TLSSecurityProfile{
-				Type:         configv1.TLSProfileIntermediateType,
-				Intermediate: &configv1.IntermediateTLSProfile{},
-			}, configv1.TLSAdherencePolicyStrictAllComponents)
-
-			intermediateSpec := configv1.TLSProfiles[configv1.TLSProfileIntermediateType]
-			expectedGroups := curveNamesToNumericIDs(strings.Join(tlsGroupsToStrings(intermediateSpec.Groups), ","))
-
-			By("Validating all operands now have TLS args")
-			assertAllOperandsHaveTLSArgs("", string(intermediateSpec.MinTLSVersion), expectedGroups)
-		})
-	})
 })
 
 // assertAllOperandsHaveTLSArgs validates that all TLS operands have the expected
@@ -263,71 +157,20 @@ func assertAllOperandsHaveTLSArgs(ciphers, minVersion, curvePreferences string) 
 	for _, op := range tlsOperands {
 		if ciphers != "" {
 			By(fmt.Sprintf("Validating %s has tls-cipher-suites", op.labelSelector))
-			assertOperandTLSArgs(op.labelSelector, op.containerName, haveTLSArgs,
+			assertOperandTLSArgs(op.labelSelector, op.containerName,
 				"--tls-cipher-suites="+ciphers)
 		}
 		if minVersion != "" {
 			By(fmt.Sprintf("Validating %s has tls-min-version", op.labelSelector))
-			assertOperandTLSArgs(op.labelSelector, op.containerName, haveTLSArgs,
+			assertOperandTLSArgs(op.labelSelector, op.containerName,
 				"--tls-min-version="+minVersion)
 		}
 		if curvePreferences != "" {
 			By(fmt.Sprintf("Validating %s has tls-curve-preferences", op.labelSelector))
-			assertOperandTLSArgs(op.labelSelector, op.containerName, haveTLSArgs,
+			assertOperandTLSArgs(op.labelSelector, op.containerName,
 				"--tls-curve-preferences="+curvePreferences)
 		}
 	}
-}
-
-// assertAllOperandsDoesNotHaveTLSArgs rejects each TLS flag prefix on every operand.
-// Both CLI dash spellings are checked because the injector supports single-dash flags.
-func assertAllOperandsDoesNotHaveTLSArgs(prefixes ...string) {
-	var spellings []string
-	for _, prefix := range prefixes {
-		flag := strings.TrimLeft(prefix, "-")
-		spellings = append(spellings, "--"+flag, "-"+flag)
-	}
-	for _, op := range tlsOperands {
-		assertOperandTLSArgs(op.labelSelector, op.containerName, doesNotHaveTLSArgs, spellings...)
-	}
-}
-
-// isOpenShiftCluster detects if the cluster is OpenShift by checking
-// for the availability of the config.openshift.io API group.
-func isOpenShiftCluster() bool {
-	_, err := clients.DiscoveryInterface.ServerResourcesForGroupVersion("config.openshift.io/v1")
-	return err == nil
-}
-
-// isTLSAdherenceSupported checks if the TLSAdherence feature gate is enabled on this cluster
-// by writing the field and reading it back. If the field is stripped (not preserved), the
-// feature gate is not enabled.
-func isTLSAdherenceSupported() bool {
-	apiServer := getAPIServer()
-
-	apiServer.Spec.TLSAdherence = configv1.TLSAdherencePolicyStrictAllComponents
-	err := clients.Update(context.Background(), apiServer)
-	if err != nil {
-		return false
-	}
-
-	updated := getAPIServer()
-	supported := updated.Spec.TLSAdherence == configv1.TLSAdherencePolicyStrictAllComponents
-
-	// Restore to LegacyAdheringComponentsOnly (the field cannot be removed once set)
-	updated.Spec.TLSAdherence = configv1.TLSAdherencePolicyLegacyAdheringComponentsOnly
-	clients.Update(context.Background(), updated) //nolint:errcheck
-
-	return supported
-}
-
-// tlsGroupsToStrings converts a slice of configv1.TLSGroup to a slice of strings.
-func tlsGroupsToStrings(groups []configv1.TLSGroup) []string {
-	result := make([]string, len(groups))
-	for i, g := range groups {
-		result[i] = string(g)
-	}
-	return result
 }
 
 // curveNameToNumericID maps TLS group names to their numeric CurveID values.
@@ -490,14 +333,8 @@ func waitForOperatorPodReady() {
 	WaitForSRIOVStable()
 }
 
-const (
-	haveTLSArgs        = true
-	doesNotHaveTLSArgs = false
-)
-
-// assertOperandTLSArgs validates exact arguments when have is true and rejects
-// arguments with the supplied prefixes when have is false.
-func assertOperandTLSArgs(labelSelector, containerName string, have bool, expectedArgs ...string) {
+// assertOperandTLSArgs validates that the container has every expected argument.
+func assertOperandTLSArgs(labelSelector, containerName string, expectedArgs ...string) {
 	Eventually(func(g Gomega) {
 		for _, op := range tlsOperands {
 			if op.labelSelector == labelSelector && op.containerName == containerName {
@@ -509,17 +346,9 @@ func assertOperandTLSArgs(labelSelector, containerName string, have bool, expect
 			args := getContainerArgs(p, containerName)
 			g.Expect(args).NotTo(BeEmpty(), "missing target container arguments")
 			for _, expected := range expectedArgs {
-				if have {
-					g.Expect(args).To(ContainElement(expected),
-						fmt.Sprintf("Pod %s/%s container %s missing arg %q in args: %v",
-							p.Namespace, p.Name, containerName, expected, args))
-					continue
-				}
-				for _, arg := range args {
-					g.Expect(arg).ToNot(HavePrefix(expected),
-						fmt.Sprintf("Pod %s/%s container %s should NOT have arg with prefix %q, but found: %s",
-							p.Namespace, p.Name, containerName, expected, arg))
-				}
+				g.Expect(args).To(ContainElement(expected),
+					fmt.Sprintf("Pod %s/%s container %s missing arg %q in args: %v",
+						p.Namespace, p.Name, containerName, expected, args))
 			}
 		}
 	}, 5*time.Minute, 10*time.Second).Should(Succeed())
@@ -533,40 +362,6 @@ func getContainerArgs(p corev1.Pod, containerName string) []string {
 		}
 	}
 	return nil
-}
-
-// getAPIServer retrieves the OpenShift APIServer cluster resource.
-func getAPIServer() *configv1.APIServer {
-	apiServer := &configv1.APIServer{}
-	err := clients.Get(context.Background(), runtimeclient.ObjectKey{Name: "cluster"}, apiServer)
-	ExpectWithOffset(1, err).ToNot(HaveOccurred())
-	return apiServer
-}
-
-// setAPIServerConfig updates both the TLS profile and tlsAdherence on the APIServer CR.
-func setAPIServerConfig(profile *configv1.TLSSecurityProfile, adherence configv1.TLSAdherencePolicy) {
-	Eventually(func(g Gomega) {
-		apiServer := &configv1.APIServer{}
-		err := clients.Get(context.Background(), runtimeclient.ObjectKey{Name: "cluster"}, apiServer)
-		g.Expect(err).ToNot(HaveOccurred())
-
-		apiServer.Spec.TLSSecurityProfile = profile
-		apiServer.Spec.TLSAdherence = adherence
-		err = clients.Update(context.Background(), apiServer)
-		g.Expect(err).ToNot(HaveOccurred())
-	}, 1*time.Minute, 5*time.Second).Should(Succeed())
-
-	WaitForSRIOVStable()
-}
-
-// restoreAPIServerConfig restores the original TLS profile and tlsAdherence.
-// Note: once tlsAdherence is set on the cluster it cannot be removed, so if the
-// original was empty we fall back to LegacyAdheringComponentsOnly (the default).
-func restoreAPIServerConfig(profile *configv1.TLSSecurityProfile, adherence configv1.TLSAdherencePolicy) {
-	if adherence == "" {
-		adherence = configv1.TLSAdherencePolicyLegacyAdheringComponentsOnly
-	}
-	setAPIServerConfig(profile, adherence)
 }
 
 // validateOperandsWorkWithPolicy creates a SRIOV policy, network, and pod to confirm
@@ -591,7 +386,7 @@ func validateOperandsWorkWithPolicy(testNode string) {
 	Eventually(func() int64 {
 		testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), testNode, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+		resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 		capacity, _ := resNum.AsInt64()
 		return capacity
 	}, 10*time.Minute, time.Second).Should(Equal(int64(2)))

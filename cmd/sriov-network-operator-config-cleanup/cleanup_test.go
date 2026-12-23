@@ -8,7 +8,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/spf13/cobra"
-	"go.uber.org/mock/gomock"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -17,9 +16,7 @@ import (
 
 	sriovnetworkv1 "github.com/k8snetworkplumbingwg/sriov-network-operator/api/v1"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/controllers"
-	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/consts"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/featuregate"
-	orchestratorMock "github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/orchestrator/mock"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/pkg/vars"
 	"github.com/k8snetworkplumbingwg/sriov-network-operator/test/util"
 )
@@ -140,28 +137,9 @@ func newConfigController() *configController {
 	})
 	Expect(err).ToNot(HaveOccurred())
 
-	t := GinkgoT()
-	mockCtrl := gomock.NewController(t)
-	orchestrator := orchestratorMock.NewMockInterface(mockCtrl)
-
-	orchestrator.EXPECT().ClusterType().DoAndReturn(func() consts.ClusterType {
-		if vars.ClusterType == consts.ClusterTypeOpenshift {
-			return consts.ClusterTypeOpenshift
-		}
-		return consts.ClusterTypeKubernetes
-	}).AnyTimes()
-
-	// TODO: Change this to add tests for hypershift
-	orchestrator.EXPECT().Flavor().Return(consts.ClusterFlavorDefault).AnyTimes()
-
-	// Mock GetTLSConfig to return nil by default (no cluster-level TLS config)
-	orchestrator.EXPECT().GetTLSConfig(gomock.Any()).Return(nil, nil).AnyTimes()
-
 	err = (&controllers.SriovOperatorConfigReconciler{
-		Client:            k8sManager.GetClient(),
-		Scheme:            k8sManager.GetScheme(),
-		Orchestrator:      orchestrator,
-		UncachedAPIReader: k8sManager.GetAPIReader(),
+		Client: k8sManager.GetClient(),
+		Scheme: k8sManager.GetScheme(),
 	}).SetupWithManager(k8sManager)
 	Expect(err).ToNot(HaveOccurred())
 

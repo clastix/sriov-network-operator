@@ -268,7 +268,7 @@ func TestValidateSriovNetworkNodePolicyWithDefaultPolicy(t *testing.T) {
 	policy := &SriovNetworkNodePolicy{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "default",
-			Namespace: "openshift-sriov-network-operator",
+			Namespace: "sriov-network-operator",
 		},
 		Spec: SriovNetworkNodePolicySpec{
 			NicSelector:  SriovNetworkNicSelector{},
@@ -277,8 +277,8 @@ func TestValidateSriovNetworkNodePolicyWithDefaultPolicy(t *testing.T) {
 			ResourceName: "p0",
 		},
 	}
-	os.Setenv("NAMESPACE", "openshift-sriov-network-operator")
-	vars.Namespace = "openshift-sriov-network-operator"
+	os.Setenv("NAMESPACE", "sriov-network-operator")
+	vars.Namespace = "sriov-network-operator"
 	g := NewGomegaWithT(t)
 	ok, w, err := validateSriovNetworkNodePolicy(policy, "DELETE")
 	g.Expect(err).NotTo(HaveOccurred())

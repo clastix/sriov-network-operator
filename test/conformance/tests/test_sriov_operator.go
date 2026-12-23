@@ -104,7 +104,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 10*time.Minute, time.Second).Should(Equal(int64(numVfs)))
@@ -400,7 +400,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 3*time.Minute, time.Second).Should(Equal(int64(numVfs)))
@@ -843,12 +843,12 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 
 				By("Checking the sriov resource has the right number of devices has been injected to resource request and limit spec")
 				Expect(len(runningPodA.Spec.Containers)).To(Equal(1))
-				resource, exist := runningPodA.Spec.Containers[0].Resources.Requests[corev1.ResourceName(fmt.Sprintf("openshift.io/%s", resourceName))]
+				resource, exist := runningPodA.Spec.Containers[0].Resources.Requests[corev1.ResourceName(fmt.Sprintf("clastix.io/%s", resourceName))]
 				Expect(exist).To(BeTrue())
 				amount, valid := resource.AsInt64()
 				Expect(valid).To(BeTrue())
 				Expect(amount).To(Equal(int64(5)))
-				resource, exist = runningPodA.Spec.Containers[0].Resources.Limits[corev1.ResourceName(fmt.Sprintf("openshift.io/%s", resourceName))]
+				resource, exist = runningPodA.Spec.Containers[0].Resources.Limits[corev1.ResourceName(fmt.Sprintf("clastix.io/%s", resourceName))]
 				Expect(exist).To(BeTrue())
 				amount, valid = resource.AsInt64()
 				Expect(valid).To(BeTrue())
@@ -874,7 +874,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Expect(err).ToNot(HaveOccurred())
 
 					for _, val := range events.Items {
-						if val.InvolvedObject.Name == runningPodB.Name && strings.Contains(val.Message, fmt.Sprintf("Insufficient openshift.io/%s", resourceName)) {
+						if val.InvolvedObject.Name == runningPodB.Name && strings.Contains(val.Message, fmt.Sprintf("Insufficient clastix.io/%s", resourceName)) {
 							return true
 						}
 					}
@@ -1000,7 +1000,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 10*time.Minute, time.Second).Should(Equal(int64(numVfs)))
@@ -1173,7 +1173,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func() int64 {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 						Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+						resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 						allocatable, _ := resNum.AsInt64()
 						return allocatable
 					}, 10*time.Minute, time.Second).Should(Equal(int64(5)))
@@ -1287,7 +1287,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 2*time.Minute, time.Second).Should(Equal(int64(numVfs)))
@@ -1316,7 +1316,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 3*time.Minute, time.Second).Should(Equal(int64(numVfs)))
@@ -1334,7 +1334,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 2*time.Minute, time.Second).Should(Equal(int64(0)))
@@ -1368,7 +1368,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 3*time.Minute, time.Second).Should(Equal(int64(numVfs)))
@@ -1381,7 +1381,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 				Eventually(func() int64 {
 					testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
-					resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+					resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 					allocatable, _ := resNum.AsInt64()
 					return allocatable
 				}, 3*time.Minute, time.Second).Should(Equal(int64(0)))
@@ -1472,7 +1472,7 @@ var _ = Describe("[sriov] operator", Ordered, func() {
 					Eventually(func() int64 {
 						testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), node, metav1.GetOptions{})
 						Expect(err).ToNot(HaveOccurred())
-						resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+						resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 						allocatable, _ := resNum.AsInt64()
 						return allocatable
 					}, 10*time.Minute, time.Second).Should(Equal(int64(5)))
@@ -1828,7 +1828,7 @@ func podVFIndexInHost(hostNetPod *corev1.Pod, targetPod *corev1.Pod, interfaceNa
 	podVFAddr := pathSegments[segNum-3] // 0000:19:00.5
 
 	devicePath := strings.Join(pathSegments[0:segNum-2], "/") // /sys/devices/pci0000:17/0000:17:02.0/0000:19:00.5/
-	findAllSiblingVfs := strings.Split(fmt.Sprintf("ls -gG %s/physfn/", devicePath), " ")
+	findAllSiblingVfs := strings.Split(fmt.Sprintf("ls -l %s/physfn/", devicePath), " ")
 
 	res := 0
 	Eventually(func() error {
@@ -1842,7 +1842,7 @@ func podVFIndexInHost(hostNetPod *corev1.Pod, targetPod *corev1.Pod, interfaceNa
 		}
 
 		// lines of the format of
-		// lrwxrwxrwx. 1        0 Mar  6 15:15 virtfn3 -> ../0000:19:00.5
+		// lrwxrwxrwx 1 root root 0 Mar  6 15:15 virtfn3 -> ../0000:19:00.5
 		scanner := bufio.NewScanner(strings.NewReader(stdout))
 		for scanner.Scan() {
 			line := scanner.Text()
@@ -1851,15 +1851,14 @@ func podVFIndexInHost(hostNetPod *corev1.Pod, targetPod *corev1.Pod, interfaceNa
 			}
 
 			columns := strings.Fields(line)
-
-			if len(columns) != 9 {
-				return fmt.Errorf("expecting 9 columns in %s, found %d", line, len(columns))
+			if len(columns) < 3 {
+				return fmt.Errorf("unexpected ls output line %q", line)
 			}
 
-			vfAddr := strings.TrimPrefix(columns[8], "../") // ../0000:19:00.2
+			vfAddr := strings.TrimPrefix(columns[len(columns)-1], "../") // ../0000:19:00.2
 
 			if vfAddr == podVFAddr { // Found!
-				vfName := columns[6] // virtfn0
+				vfName := columns[len(columns)-3] // virtfn0
 				vfNumber := strings.TrimPrefix(vfName, "virtfn")
 				res, err = strconv.Atoi(vfNumber)
 				if err != nil {
@@ -1913,7 +1912,7 @@ func createSriovPolicy(sriovDevice string, testNode string, numVfs int, resource
 	Eventually(func() int64 {
 		testedNode, err := clients.CoreV1Interface.Nodes().Get(context.Background(), testNode, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		resNum := testedNode.Status.Allocatable[corev1.ResourceName("openshift.io/"+resourceName)]
+		resNum := testedNode.Status.Allocatable[corev1.ResourceName("clastix.io/"+resourceName)]
 		capacity, _ := resNum.AsInt64()
 		return capacity
 	}, 10*time.Minute, time.Second).Should(Equal(int64(numVfs)))

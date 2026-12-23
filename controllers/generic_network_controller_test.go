@@ -125,7 +125,7 @@ var _ = Describe("All Network Controllers", Ordered, func() {
 			err = util.WaitForNamespacedObject(netAttDef, k8sClient, "default", cr.GetName(), util.RetryInterval, util.Timeout)
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(netAttDef.GetAnnotations()).To(HaveKeyWithValue(consts.OwnerRefAnnotation, "SriovNetwork.sriovnetwork.openshift.io/openshift-sriov-network-operator/sriovnet-blue"))
+			Expect(netAttDef.GetAnnotations()).To(HaveKeyWithValue(consts.OwnerRefAnnotation, "SriovNetwork.sriovnetwork.clastix.io/sriov-network-operator/sriovnet-blue"))
 		})
 
 		It("should migrate existing NetAttachDef to have a value for Owner annotation", func() {
@@ -150,7 +150,7 @@ var _ = Describe("All Network Controllers", Ordered, func() {
 				err = util.WaitForNamespacedObject(netAttDef, k8sClient, "default", cr.GetName(), util.RetryInterval, util.Timeout)
 				g.Expect(err).NotTo(HaveOccurred())
 				g.Expect(netAttDef.GetAnnotations()).
-					To(HaveKeyWithValue(consts.OwnerRefAnnotation, "SriovNetwork.sriovnetwork.openshift.io/openshift-sriov-network-operator/netuser"))
+					To(HaveKeyWithValue(consts.OwnerRefAnnotation, "SriovNetwork.sriovnetwork.clastix.io/sriov-network-operator/netuser"))
 				g.Expect(netAttDef.Spec.Config).To(Equal(generateExpectedNetConfig(&cr)))
 			}).WithPolling(30 * time.Millisecond).WithTimeout(300 * time.Millisecond).Should(Succeed())
 		})
